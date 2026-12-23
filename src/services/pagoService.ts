@@ -24,7 +24,8 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { ErrorNegocio } from "./errores";
-import { calcularProximaFechaTimestamp, fechaISO } from "../utils/DateUtils";
+import { calcularProximaFechaTimestamp, fechaISO, isoATimestamp } from "../utils/DateUtils";
+import { fechaTrasAnular } from "../utils/Calculos";
 import type { Pago } from "../models/Pago";
 import type { Alquiler } from "../models/Alquiler";
 import type { PagoSolicitud } from "../models/Types";
@@ -181,9 +182,64 @@ export async function obtenerUltimoPagoPorPlaca(
   return snapshotAPago(snapshot.docs[0]);
 }
 
-// ─── DELETE (solo datos de prueba / corrección) ───────────────
-export async function eliminarPago(id: string): Promise<void> {
-  const docRef = doc(db, COLECCION, id);
-  const { deleteDoc } = await import("firebase/firestore");
-  await deleteDoc(docRef);
+// ─── ANULAR ───────────────────────────────────────────────────
+export interface AnularPagosInput {
+  pagoIds: string[];
+  /** Alquiler cuya fecha puede retroceder, o null si ya no existe o está suspendido */
+  alquiler: { placa: string; proximoPago: string } | null;
+  motivo: string;
+  usuario: string;
+}
+
+/**
+ * Anula pagos sin borrarlos y, si eran los últimos cobros cubiertos, devuelve
+ * la fecha de cobro del alquiler. Todo en una transacción.
+ */
+export async function anularPagos(input: AnularPagosInput): Promise<void> {
+  const { pagoIds, alquiler, usuario } = input;
+  const motivo = input.motivo.trim();
+  if (pagoIds.length === 0) throw new ErrorNegocio("No hay pagos para anular.");
+  if (motivo.length < 3) throw new ErrorNegocio("Escribí el motivo de la anulación.");
+
+  await runTransaction(db, async (tx) => {
+    const snaps = await Promise.all(pagoIds.map((id) => tx.get(doc(db, COLECCION, id))));
+    const alquilerSnap = alquiler ? await tx.get(doc(db, "alquiler", alquiler.placa)) : null;
+
+    const pagos = snaps.map((snap) => {
+      if (!snap.exists()) throw new ErrorNegocio("El pago ya no existe.");
+      const pago = snap.data() as Omit<Pago, "id">;
+      if (pago.anulado) throw new ErrorNegocio("Este pago ya estaba anulado.");
+      return pago;
+    });
+
+    if (alquiler && alquilerSnap) {
+      const actual = alquilerSnap.data() as Omit<Alquiler, "placa"> | undefined;
+      if (
+        !actual || actual.estado !== "activo" ||
+        pagos.some((p) => p.clienteId !== actual.clienteId) ||
+        fechaISO(actual.proximoPago.toDate()) !== alquiler.proximoPago
+      ) {
+        throw new ErrorNegocio(
+          `El alquiler ${alquiler.placa} cambió. Revisá los datos antes de intentar de nuevo.`
+        );
+      }
+      const fecha = fechaTrasAnular(
+        alquiler.proximoPago,
+        pagos.map(({ vencimiento, periodo }) => ({
+          vencimiento: vencimiento && fechaISO(vencimiento.toDate()),
+          periodo,
+        }))
+      );
+      if (fecha !== alquiler.proximoPago) {
+        tx.update(alquilerSnap.ref, { proximoPago: isoATimestamp(fecha) });
+      }
+    }
+
+    snaps.forEach((snap) => tx.update(snap.ref, {
+      anulado: true,
+      anuladoEn: serverTimestamp(),
+      anuladoPor: usuario,
+      motivoAnulacion: motivo,
+    }));
+  });
 }

@@ -10,6 +10,7 @@
  */
 
 import type { Alquiler, Cliente, ClienteRow, EstadoCobro, Pago, PeriodoCobro } from '../models/Types';
+import { esPagoDe } from './Clientes';
 import { calcularProximaFechaUI, daysUntil, diasDePeriodo, fechaISO, todayISO } from './DateUtils';
 
 /** Un cobro está "por vencer" cuando queda este porcentaje del periodo o menos. */
@@ -102,8 +103,9 @@ export function resumirCobros(clientes: Cliente[], hoy = todayISO()): ResumenCob
 
 // ─── PAGOS ───────────────────────────────────────────────────
 
+/** Suma los pagos vigentes: los anulados nunca cuentan. */
 export function sumarPagos(pagos: Pago[]): number {
-  return pagos.reduce((s, p) => s + p.monto, 0);
+  return pagos.filter((p) => !p.anulado).reduce((s, p) => s + p.monto, 0);
 }
 
 export type FiltroTiempo = 'todos' | 'hoy' | 'semana' | 'mes';
@@ -118,11 +120,33 @@ export function filtrarPorTiempo(pagos: Pago[], filtro: FiltroTiempo, hoy = toda
   return pagos.filter((p) => p.fechaPago >= desde && p.fechaPago <= hoy);
 }
 
-/** Fecha del último pago realmente registrado, o null si no hay ninguno. */
+/** Fecha del último pago vigente, o null si no hay ninguno. */
 export function ultimoPago(pagos: Pago[], alquiler: Alquiler): string | null {
   return pagos
-    .filter((p) => p.placa === alquiler.placa && p.clienteId === alquiler.clienteId)
+    .filter((p) => !p.anulado && esPagoDe(p, alquiler))
     .reduce<string | null>((max, p) => (!max || p.fechaPago > max ? p.fechaPago : max), null);
+}
+
+/**
+ * Fecha de cobro que queda al anular pagos de un alquiler. Solo retrocede si
+ * son los últimos cobros cubiertos: anular uno anterior dejaría un hueco que
+ * una sola fecha no puede representar. Los pagos sin `vencimiento` (anteriores
+ * a diciembre de 2026) no la mueven.
+ */
+export function fechaTrasAnular(
+  proximoPago: string,
+  pagos: Pick<Pago, 'vencimiento' | 'periodo'>[]
+): string {
+  const cubiertos = pagos
+    .flatMap(({ vencimiento, periodo }) => (vencimiento && periodo ? [{ vencimiento, periodo }] : []))
+    .sort((a, b) => b.vencimiento.localeCompare(a.vencimiento));
+
+  let fecha = proximoPago;
+  for (const { vencimiento, periodo } of cubiertos) {
+    if (calcularProximaFechaUI(vencimiento, periodo) !== fecha) break;
+    fecha = vencimiento;
+  }
+  return fecha;
 }
 
 // ─── FECHAS DE APOYO ─────────────────────────────────────────

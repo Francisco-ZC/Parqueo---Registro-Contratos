@@ -20,14 +20,15 @@
 
 import { useState } from 'react';
 import '../css/Components.css';
-import { formatMonto, formatFecha } from '../utils/Formatters';
-import { daysUntil } from '../utils/DateUtils';
+import TablaPagos from '../components/TablaPagos';
+import { formatMonto } from '../utils/Formatters';
 import { filtrarPorTiempo, sumarPagos, type FiltroTiempo } from '../utils/Calculos';
 import type { Pago } from '../models/Types';
 
 interface ReportesPageProps {
   pagos: Pago[];
   onBack: () => void;
+  onAnularPago: (pago: Pago) => void;
 }
 
 const FILTRO_LABELS: Record<FiltroTiempo, string> = {
@@ -37,7 +38,7 @@ const FILTRO_LABELS: Record<FiltroTiempo, string> = {
   mes:    'Este mes',
 };
 
-export default function ReportesPage({ pagos, onBack }: ReportesPageProps) {
+export default function ReportesPage({ pagos, onBack, onAnularPago }: ReportesPageProps) {
   const [search, setSearch]   = useState('');
   const [filtro, setFiltro]   = useState<FiltroTiempo>('todos');
 
@@ -55,6 +56,7 @@ export default function ReportesPage({ pagos, onBack }: ReportesPageProps) {
     .sort((a, b) => b.fechaPago.localeCompare(a.fechaPago));
 
   const totalFiltrado = sumarPagos(filtered);
+  const anulados = filtered.filter((p) => p.anulado).length;
 
   return (
     <>
@@ -89,7 +91,7 @@ export default function ReportesPage({ pagos, onBack }: ReportesPageProps) {
           >
             Total: {formatMonto(totalFiltrado)}
             <div style={{ fontSize: 10, fontWeight: 500, color: 'var(--text-3)', textAlign: 'right' }}>
-              {filtered.length} registro(s)
+              {filtered.length - anulados} pago(s){anulados > 0 && ` · ${anulados} anulado(s) sin sumar`}
             </div>
           </div>
         </div>
@@ -124,50 +126,7 @@ export default function ReportesPage({ pagos, onBack }: ReportesPageProps) {
             </div>
           </div>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th className="no-sort">Cliente</th>
-                <th className="no-sort">Placa</th>
-                <th className="no-sort">Monto</th>
-                <th className="no-sort">Fecha de pago</th>
-                <th className="no-sort">Registrado por</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((p) => {
-                const diasAtras = Math.abs(daysUntil(p.fechaPago));
-                return (
-                  <tr key={p.id} className="no-hover">
-                    <td>
-                      <div className="client-name">{p.clienteNombre}</div>
-                    </td>
-                    <td>
-                      <span className="plate-badge" style={{ fontSize: 11, padding: '2px 7px' }}>
-                        {p.placa}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="amount-highlight">{formatMonto(p.monto)}</span>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 500, fontSize: 13 }}>
-                        {formatFecha(p.fechaPago)}
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                        {diasAtras === 0 ? 'Hoy' : `Hace ${diasAtras}d`}
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ fontSize: 12, color: 'var(--text-2)' }}>
-                        👤 {p.registradoPor}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <TablaPagos pagos={filtered} mostrarCliente onAnular={onAnularPago} />
         )}
       </div>
     </>

@@ -1,0 +1,11 @@
+.tabla-pagos { overflow-x: auto; }
+
+.pago-placa   { font-size: 11px; padding: 2px 7px; }
+.pago-celda   { font-size: 13px; font-weight: 500; }
+.pago-detalle { font-size: 11px; color: var(--text-3); overflow-wrap: anywhere; }
+
+.pago-anulado .amount-highlight,
+.pago-anulado .pago-celda { text-decoration: line-through; color: var(--text-4); }
+.pago-anulacion { min-width: 160px; max-width: 220px; }
+
+.historial-card { margin-top: 20px; }

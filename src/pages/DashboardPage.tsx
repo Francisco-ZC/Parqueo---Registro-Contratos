@@ -55,12 +55,15 @@ export default function DashboardPage({
   onVerReportes,
 }: DashboardPageProps) {
   const [search, setSearch]   = useState('');
+  const [verArchivados, setVerArchivados] = useState(false);
   const [sortCol, setSortCol] = useState<SortCol>('proximoPago');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
 
   // ── Cálculos ──
-  const filas   = clientes.map((c) => calcularFila(c));
-  const resumen = resumirCobros(clientes);
+  const vigentes   = clientes.filter((c) => !c.archivado);
+  const archivados = clientes.filter((c) => c.archivado);
+  const filas   = vigentes.map((c) => calcularFila(c));
+  const resumen = resumirCobros(vigentes);
   const contar  = (estado: EstadoCobro) => filas.filter((f) => f.estadoCobro === estado).length;
   const vencidos = contar('vencido');
 
@@ -71,7 +74,9 @@ export default function DashboardPage({
     periodo:     (f) => f.montos.map((m) => m.periodo).join(),
   };
 
-  const rows = filas
+  // Si se restauró el último, se vuelve a la lista normal
+  const viendoArchivados = verArchivados && archivados.length > 0;
+  const rows = (viendoArchivados ? archivados.map((c) => calcularFila(c)) : filas)
     .filter((c) => {
       const s = search.toLowerCase();
       return (
@@ -152,8 +157,10 @@ export default function DashboardPage({
         <div className="stat-card">
           <span className="stat-icon">👥</span>
           <div className="stat-label">Total clientes</div>
-          <div className="stat-value">{clientes.length}</div>
-          <div className="stat-delta">registrados en el sistema</div>
+          <div className="stat-value">{vigentes.length}</div>
+          <div className="stat-delta">
+            {archivados.length > 0 ? `más ${archivados.length} archivado(s)` : 'registrados en el sistema'}
+          </div>
         </div>
       </div>
 
@@ -161,7 +168,7 @@ export default function DashboardPage({
       <div className="table-card">
         <div className="table-header">
           <div className="table-header-left">
-            <div className="table-title">Clientes</div>
+            <div className="table-title">{viendoArchivados ? 'Clientes archivados' : 'Clientes'}</div>
             <div className="search-box">
               <span className="search-icon">🔍</span>
               <input
@@ -173,6 +180,11 @@ export default function DashboardPage({
           </div>
 
           <div style={{ display: 'flex', gap: 10 }}>
+            {archivados.length > 0 && (
+              <button className="btn btn-ghost btn-sm" onClick={() => setVerArchivados(!viendoArchivados)}>
+                {viendoArchivados ? 'Ver vigentes' : `Ver archivados (${archivados.length})`}
+              </button>
+            )}
             <button className="btn btn-outline btn-sm" onClick={onVerReportes}>
               📋 Reportes
             </button>

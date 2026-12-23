@@ -17,6 +17,7 @@ export interface Cliente {
   cedula?: string;      // Cédula de identidad — opcional
   telefono?: string;    // Teléfono — opcional
   correo?: string;      // Correo electrónico — opcional
+  archivado?: boolean;  // Oculto de la lista principal, conserva su historial
   creadoEn?: Timestamp; // Fecha de registro del cliente (la pone el servidor)
 }
 
@@ -24,4 +25,4 @@ export interface Cliente {
  * ClienteInput: fields the user fills in when creating a new client.
  * We omit `id` (assigned by Firestore) and `creadoEn` (set by the server).
  */
-export type ClienteInput = Omit<Cliente, "id" | "creadoEn">;
+export type ClienteInput = Omit<Cliente, "id" | "creadoEn" | "archivado">;

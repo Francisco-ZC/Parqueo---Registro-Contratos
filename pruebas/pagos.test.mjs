@@ -2,7 +2,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DB, control, escribir } from 'firebase/firestore'; // la base simulada
 import { registrarPagos } from '@app/services/pagoService';
-import { crearAlquiler, reactivarAlquiler, suspenderAlquiler } from '@app/services/alquilerService';
+import { crearAlquiler } from '@app/services/alquilerService';
 import { crearClienteConAlquileres } from '@app/services/clienteService';
 import { fechaISO, isoATimestamp } from '@app/utils/DateUtils';
 
@@ -108,15 +108,4 @@ test('si una placa falla tampoco se crea el cliente', async () => {
   assert.equal(DB.size, 1);
   await crearClienteConAlquileres({ nombre: 'N' }, [nuevo('Z')]);
   assert.equal(DB.size, 3);
-});
-
-test('reactivar usa la nueva fecha y no se puede repetir', async () => {
-  guardarAlquiler('A', '2026-06-01');
-  await suspenderAlquiler('A');
-  assert.equal(alquiler('A').estado, 'suspendido');
-  await reactivarAlquiler('A', isoATimestamp('2027-01-05'));
-  assert.equal(alquiler('A').estado, 'activo');
-  assert.equal(proximo('A'), '2027-01-05');
-  await assert.rejects(reactivarAlquiler('A', isoATimestamp('2027-02-05')), /ya estaba activo/);
-  assert.equal(proximo('A'), '2027-01-05');
 });

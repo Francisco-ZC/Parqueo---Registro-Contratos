@@ -24,6 +24,7 @@ export interface Alquiler {
   periodo: PeriodoCobro;
   monto: number;
   proximoPago: string;      // ISO date string 'YYYY-MM-DD' (en UI)
+  placasAnteriores?: string[]; // si se corrigió la placa: sus pagos viejos siguen con estas
   estado: EstadoAlquiler;
 }
 
@@ -35,6 +36,7 @@ export interface Cliente {
   telefono?: string | null;
   correo?: string | null;
   createdAt: string | null; // ISO date string, null si no se conoce
+  archivado: boolean;
   alquileres: Alquiler[];   // cargados junto al cliente en la UI
 }
 
@@ -53,6 +55,11 @@ export interface Pago {
   medioPago?: MedioPago;
   referencia?: string;
   operacionId?: string;     // igual en todos los pagos confirmados juntos
+  // Solo en pagos anulados: no suman en ningún total
+  anulado?: boolean;
+  anuladoEn?: string;       // ISO date string
+  anuladoPor?: string;
+  motivoAnulacion?: string;
 }
 
 export type MedioPago = 'efectivo' | 'sinpe' | 'transferencia' | 'otro';

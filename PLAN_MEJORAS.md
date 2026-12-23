@@ -91,7 +91,7 @@ Fecha: 22 de diciembre de 2026. Rama revisada: `dev` (c73a5af).
 
 ### Fase 2 — Un solo cálculo (A1–A11)
 
-> **Estado:** programada en la rama `fase-2-calculos`, sin publicar. Los cálculos están en `src/utils/Calculos.ts` y las pruebas se corren con `npm test`. Incluye también la carga de datos después de iniciar sesión (M2) y el aviso cuando fallan los pagos (M3).
+> **Estado:** programada en la rama `fase-2-calculos` y publicada el 22 de diciembre de 2026. Los cálculos están en `src/utils/Calculos.ts` y las pruebas se corren con `npm test`. Incluye también la carga de datos después de iniciar sesión (M2) y el aviso cuando fallan los pagos (M3).
 
 1. Módulo único para fechas, estados, totales y tarifas, usado por todas las pantallas.
 2. Pruebas automáticas: fin de mes, febrero, quincenas, pagos de noche.
@@ -103,6 +103,9 @@ Fecha: 22 de diciembre de 2026. Rama revisada: `dev` (c73a5af).
 **Listo cuando:** las pruebas pasan y tarjetas, tabla, detalle y reportes dan los mismos números.
 
 ### Fase 3 — Editar y eliminar (M1, M4, M7, M9)
+
+> **Estado:** programada en la rama `fase-3-editar-anular`, sin publicar. Quedan para después las tarifas editables (4) y el tipo "grupo" (8). El historial de cambios (7) se guarda en la colección `cambio` y se mostrará en los reportes de la fase 4. **Las reglas de `firestore.rules` deben publicarse antes que la app**: sin ellas, anular, editar y suspender son rechazados.
+
 1. Cliente: archivar, y eliminar solo si no tiene pagos.
 2. Alquiler: corregir placa y próxima fecha de pago.
 3. Pago: **anular con motivo**, no borrar; es la práctica recomendada para conservar el rastro [4]. Conserva el registro, lo saca de los totales y devuelve la fecha si era el último.

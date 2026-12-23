@@ -4,41 +4,46 @@
  * Reactiva un alquiler suspendido pidiendo la nueva fecha de cobro.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import '../css/Components.css';
 import '../css/ConfirmarPagoModal.css';
 import { formatFecha, formatMonto, labelPeriodo } from '../utils/Formatters';
-import { calcularProximaFechaUI, isoATimestamp, todayISO } from '../utils/DateUtils';
+import { calcularProximaFechaUI, todayISO } from '../utils/DateUtils';
 import { reactivarAlquiler } from '../services/alquilerService';
 import { mensajeDeError } from '../services/errores';
 import type { Alquiler } from '../models/Types';
 
 interface ReactivarAlquilerModalProps {
   alquiler: Alquiler;
+  usuario: string;
   onClose: () => void;
   onReactivado: () => Promise<void>;
 }
 
 export default function ReactivarAlquilerModal({
-  alquiler, onClose, onReactivado,
+  alquiler, usuario, onClose, onReactivado,
 }: ReactivarAlquilerModalProps) {
   const [fecha, setFecha]         = useState('');
   const [guardando, setGuardando] = useState(false);
   const [error, setError]         = useState<string | null>(null);
 
+  const enviando = useRef(false); // bloquea clics repetidos antes del siguiente render
+
   const { placa, periodo, monto, proximoPago } = alquiler;
   const hoy = todayISO();
 
   async function guardar() {
-    if (guardando || !fecha) return;
+    if (enviando.current || !fecha) return;
+    enviando.current = true;
     setGuardando(true);
     setError(null);
     try {
-      await reactivarAlquiler(placa, isoATimestamp(fecha));
+      await reactivarAlquiler(placa, fecha, usuario);
     } catch (err) {
       console.error('Error reactivando alquiler:', err);
       setError(mensajeDeError(err, 'No se pudo reactivar el alquiler. Intentá de nuevo.'));
       setGuardando(false);
+      enviando.current = false;
       return;
     }
     await onReactivado();

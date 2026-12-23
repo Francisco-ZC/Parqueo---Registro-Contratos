@@ -22,7 +22,7 @@ service cloud.firestore {
       allow read, write: if esAdmin();
     }
 
-    // Los pagos no se modifican ni se borran. La anulación llega en la fase 3.
+    // Un pago no se borra ni se edita: solo se puede anular, una vez y con motivo.
     match /pago/{id} {
       allow read: if esAdmin();
       allow create: if esAdmin()
@@ -30,6 +30,24 @@ service cloud.firestore {
         && request.resource.data.monto > 0
         && request.resource.data.fechaPago == request.time
         && request.resource.data.registradoPor == request.auth.token.email;
+      allow update: if esAdmin()
+        && !('anulado' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['anulado', 'anuladoEn', 'anuladoPor', 'motivoAnulacion'])
+        && request.resource.data.anulado == true
+        && request.resource.data.anuladoEn == request.time
+        && request.resource.data.anuladoPor == request.auth.token.email
+        && request.resource.data.motivoAnulacion is string
+        && request.resource.data.motivoAnulacion.size() >= 3;
+      allow delete: if false;
+    }
+
+    // Historial de cambios: se agrega, nunca se edita ni se borra.
+    match /cambio/{id} {
+      allow read: if esAdmin();
+      allow create: if esAdmin()
+        && request.resource.data.fecha == request.time
+        && request.resource.data.usuario == request.auth.token.email;
       allow update, delete: if false;
     }
   }

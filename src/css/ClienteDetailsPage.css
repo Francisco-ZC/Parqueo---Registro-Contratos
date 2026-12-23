@@ -87,6 +87,10 @@
 }
 
 .detail-header-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative; /* encima de la marca de agua */
   margin-left: auto;
   flex-shrink: 0;
 }

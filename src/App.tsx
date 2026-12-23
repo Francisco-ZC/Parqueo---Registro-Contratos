@@ -19,6 +19,7 @@ import ReportesPage      from "./pages/ReportesPage";
 import Sidebar            from "./components/Sidebar";
 import NuevoClienteModal  from "./components/NuevoClienteModal";
 import ConfirmarPagoModal from "./components/ConfirmarPagoModal";
+import AnularPagoModal    from "./components/AnularPagoModal";
 import { ToastArea }      from "./components/Uicomponents";
 
 import { crearClienteConAlquileres } from "./services/clienteService";
@@ -26,9 +27,11 @@ import { registrarPagos }  from "./services/pagoService";
 import { mensajeDeError }  from "./services/errores";
 import { isoATimestamp }   from "./utils/DateUtils";
 import { formatMonto }     from "./utils/Formatters";
+import { sumarPagos }      from "./utils/Calculos";
+import { alquilerDelPago } from "./utils/Clientes";
 import { logout }                                                          from "./services/authService"; // ← Fix 3
 
-import type { Cliente, ClienteInput, PagoSolicitud, ToastItem, ToastType } from "./models/Types";
+import type { Cliente, ClienteInput, Pago, PagoSolicitud, ToastItem, ToastType } from "./models/Types";
 
 import "./css/Variables.css";
 import "./css/Components.css";
@@ -62,6 +65,7 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
   const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(null);
   const [showNuevoCliente, setShowNuevoCliente] = useState(false);
   const [clienteParaPago, setClienteParaPago]   = useState<Cliente | null>(null);
+  const [pagoParaAnular, setPagoParaAnular]     = useState<Pago | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   function addToast(msg: string, type: ToastType = "success") {
@@ -157,7 +161,8 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
     reportes:  { title: "Reportes de pagos",  sub: "Historial completo de cobros" },
   };
   const { title, sub } = viewConfig[activeView];
-  const datosLoading = clientesLoading || pagosLoading;
+  // Solo la primera carga oculta la pantalla: al recargar se conserva la búsqueda
+  const datosLoading = (clientesLoading && !clientes.length) || (pagosLoading && !pagos.length);
 
   return (
     <div className="app-shell">
@@ -230,9 +235,12 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
               {activeView === "detalle" && selectedCliente && (
                 <ClienteDetailPage
                   cliente={clientes.find((c) => c.id === selectedCliente.id) ?? selectedCliente}
+                  clientes={clientes}
                   pagos={pagosError ? null : pagos}
+                  usuario={usuario.email}
+                  onAnularPago={setPagoParaAnular}
                   onBack={() => setActiveView("dashboard")}
-                  onDatosActualizados={recargarClientes}   // ← reemplaza onSuspender
+                  onDatosActualizados={recargarClientes}
                   addToast={addToast}
                 />
               )}
@@ -240,6 +248,7 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
               {activeView === "reportes" && !pagosError && (
                 <ReportesPage
                   pagos={pagos}
+                  onAnularPago={setPagoParaAnular}
                   onBack={() => setActiveView("dashboard")}
                 />
               )}
@@ -250,6 +259,7 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
 
       <NuevoClienteModal
         open={showNuevoCliente}
+        clientes={clientes}
         onClose={() => setShowNuevoCliente(false)}
         onGuardar={handleGuardarCliente}
       />
@@ -261,6 +271,25 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
           registradoPor={usuario.email}
           onClose={() => setClienteParaPago(null)}
           onConfirmar={(solicitud) => handleConfirmarPago(clienteParaPago, solicitud)}
+        />
+      )}
+
+      {pagoParaAnular && (
+        <AnularPagoModal
+          pago={pagoParaAnular}
+          hermanos={pagos.filter((p) =>
+            p.id !== pagoParaAnular.id && !p.anulado && !!p.operacionId &&
+            p.operacionId === pagoParaAnular.operacionId && p.placa === pagoParaAnular.placa
+          )}
+          alquiler={alquilerDelPago(pagoParaAnular, clientes)}
+          usuario={usuario.email}
+          onClose={() => setPagoParaAnular(null)}
+          onFallo={() => void Promise.all([recargarClientes(), recargarPagos()])}
+          onAnulado={(anulados) => {
+            setPagoParaAnular(null);
+            addToast(`Se anularon ${formatMonto(sumarPagos(anulados))}.`, "success");
+            void Promise.all([recargarClientes(), recargarPagos()]);
+          }}
         />
       )}
 

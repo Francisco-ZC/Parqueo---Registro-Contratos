@@ -1,103 +1,57 @@
 /**
  * COMPONENTE: EditarAlquilerModal
  * ================================
- * Modal para editar un alquiler existente y/o eliminarlo.
- *
- * CAMPOS EDITABLES:
- * - Tipo de vehículo, contrato, periodo, monto
- * - NO se puede cambiar la placa (es el ID del documento en Firestore)
- * - NO se puede cambiar el clienteId
- * - NO se cambia proximoPago ni ultimaFechaPago — esas las maneja confirmarPago
- *
- * ELIMINAR:
- * - Botón rojo con confirmación en dos pasos (ConfirmDialog)
- * - Al eliminar se cierra el modal y el padre recarga
- *
- * NOTA SOBRE CAMBIO DE PERIODO:
- * Si el admin cambia el periodo (ej: mensual → quincenal), mostramos
- * una advertencia: el proximoPago actual quedó calculado con el periodo
- * anterior. El próximo "confirmar pago" recalculará con el nuevo periodo.
- *
- * Props:
- * - open: si el modal está visible
- * - alquiler: el alquiler a editar (datos pre-cargados)
- * - clienteNombre: para mostrarlo en los mensajes de confirmación
- * - onClose: cierra sin guardar
- * - onGuardado: padre recarga y muestra toast de éxito
- * - onEliminado: padre recarga y muestra toast de éxito
+ * Edita un alquiler (incluida la placa y la próxima fecha de cobro) o lo
+ * elimina. Se monta solo mientras está abierto. En uno suspendido la fecha no
+ * se edita: se pide al reactivarlo.
  */
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import '../css/Components.css';
 import '../css/EditarAlquilerModal.css';
 import { ConfirmDialog } from './Uicomponents';
-import { calcTarifa, formatMonto, labelVehiculo, labelContrato, labelPeriodo } from '../utils/Formatters';
-import { actualizarAlquiler, eliminarAlquiler } from '../services/alquilerService';
+import { calcTarifa, formatFecha, formatMonto, labelVehiculo, labelContrato, labelPeriodo } from '../utils/Formatters';
+import { editarAlquiler, eliminarAlquiler, type AlquilerCambios } from '../services/alquilerService';
+import { mensajeDeError } from '../services/errores';
+import '../css/ConfirmarPagoModal.css';
 import type { Alquiler, TipoVehiculo, TipoContrato, PeriodoCobro } from '../models/Types';
 
 interface EditarAlquilerModalProps {
-  open: boolean;
-  alquiler: Alquiler | null;
+  alquiler: Alquiler;
   clienteNombre: string;
+  usuario: string;
   onClose: () => void;
-  onGuardado: () => void;
+  onGuardado: (placa: string) => void;
   onEliminado: () => void;
-}
-
-interface FormState {
-  tipoVehiculo: TipoVehiculo;
-  tipoContrato: TipoContrato;
-  periodo: PeriodoCobro;
-  monto: number;
+  /** Para refrescar los datos: lo que se ve puede estar desactualizado */
+  onFallo: () => void;
 }
 
 export default function EditarAlquilerModal({
-  open, alquiler, clienteNombre, onClose, onGuardado, onEliminado,
+  alquiler, clienteNombre, usuario, onClose, onGuardado, onEliminado, onFallo,
 }: EditarAlquilerModalProps) {
-  const [form, setForm]       = useState<FormState | null>(null);
+  const [form, setForm] = useState<AlquilerCambios>({
+    placa:        alquiler.placa,
+    tipoVehiculo: alquiler.tipoVehiculo,
+    tipoContrato: alquiler.tipoContrato,
+    periodo:      alquiler.periodo,
+    monto:        alquiler.monto,
+    proximoPago:  alquiler.proximoPago,
+  });
   const [loading, setLoading] = useState(false);
+  const [error, setError]     = useState<string | null>(null);
   const [confirmGuardar, setConfirmGuardar] = useState(false);
   const [confirmEliminar, setConfirmEliminar] = useState(false);
 
-  // Pre-cargar el formulario cuando se abre con un alquiler
-  useEffect(() => {
-    if (alquiler && open) {
-      setForm({
-        tipoVehiculo: alquiler.tipoVehiculo,
-        tipoContrato: alquiler.tipoContrato,
-        periodo:      alquiler.periodo,
-        monto:        alquiler.monto,
-      });
-    }
-  }, [alquiler, open]);
-
-  if (!open || !alquiler || !form) return null;
-
-  // Detecta si cambió algún campo respecto al original
-  function hayCambios(): boolean {
-    if (!alquiler || !form) return false;
-    return (
-      form.tipoVehiculo !== alquiler.tipoVehiculo ||
-      form.tipoContrato !== alquiler.tipoContrato ||
-      form.periodo      !== alquiler.periodo      ||
-      form.monto        !== alquiler.monto
-    );
-  }
- 
-  
-
-
-
-  // Detecta si cambió el campo específico (para el estilo .modified)
-  function isModified(field: keyof FormState): boolean {
-    if (!alquiler || !form) return false;
+  function isModified(field: keyof AlquilerCambios): boolean {
     return form[field] !== alquiler[field];
   }
+  const hayCambios = (Object.keys(form) as (keyof AlquilerCambios)[]).some(isModified);
+  const valido     = !!form.placa.trim() && form.monto > 0 && !!form.proximoPago;
 
   // Recalcula monto cuando cambia tipo/contrato/periodo
-  function update<K extends keyof FormState>(field: K, value: FormState[K]) {
+  function update<K extends keyof AlquilerCambios>(field: K, value: AlquilerCambios[K]) {
     setForm(prev => {
-      if (!prev) return prev;
       const next = { ...prev, [field]: value };
       if (field === 'tipoVehiculo' || field === 'tipoContrato' || field === 'periodo') {
         next.monto = calcTarifa(next.tipoVehiculo, next.periodo, next.tipoContrato);
@@ -106,48 +60,39 @@ export default function EditarAlquilerModal({
     });
   }
 
-  // ── Guardar cambios ──
-  async function doGuardar() {
-    if (!alquiler || !form) return;
+  async function ejecutar(accion: () => Promise<void>, alTerminar: () => void, siFalla: string) {
     setLoading(true);
+    setError(null);
     setConfirmGuardar(false);
-    try {
-      await actualizarAlquiler(alquiler.placa, {
-        tipoVehiculo: form.tipoVehiculo,
-        tipoContrato: form.tipoContrato,
-        periodo:      form.periodo,
-        monto:        form.monto,
-      });
-      onGuardado();
-      onClose();
-    } catch (err) {
-      console.error('Error actualizando alquiler:', err);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  // ── Eliminar ──
-  async function doEliminar() {
-    if (!alquiler || !form) return;
-    setLoading(true);
     setConfirmEliminar(false);
     try {
-      await eliminarAlquiler(alquiler.placa);
-      onEliminado();
-      onClose();
+      await accion();
     } catch (err) {
-      console.error('Error eliminando alquiler:', err);
-    } finally {
+      console.error(siFalla, err);
+      setError(mensajeDeError(err, siFalla));
       setLoading(false);
+      onFallo();
+      return;
     }
+    alTerminar();
   }
+
+  const doGuardar = () => ejecutar(
+    () => editarAlquiler(alquiler, form, usuario),
+    () => onGuardado(form.placa.trim()),
+    'No se pudieron guardar los cambios. Intentá de nuevo.'
+  );
+  const doEliminar = () => ejecutar(
+    () => eliminarAlquiler(alquiler.placa, usuario),
+    onEliminado,
+    'No se pudo eliminar el alquiler. Intentá de nuevo.'
+  );
 
   const cambioPeriodo = isModified('periodo');
   const tarifa        = calcTarifa(form.tipoVehiculo, form.periodo, form.tipoContrato);
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={loading ? undefined : onClose}>
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
 
         <div className="modal-header">
@@ -166,16 +111,21 @@ export default function EditarAlquilerModal({
         <div className="modal-body">
           <div className="form-grid form-grid-2">
 
-            {/* Placa — solo lectura, es el ID del documento */}
+            {/* Placa */}
             <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-              <label className="form-label">Placa</label>
+              <label className="form-label" htmlFor="editar-placa">Placa</label>
               <input
-                className="form-input"
-                value={alquiler.placa}
-                readOnly
-                style={{ background: 'var(--surface2)', cursor: 'default', color: 'var(--text-3)' }}
+                id="editar-placa"
+                className={`form-input ${isModified('placa') ? 'modified' : ''}`}
+                value={form.placa}
+                disabled={loading}
+                onChange={e => update('placa', e.target.value.toUpperCase())}
               />
-              <span className="form-hint">La placa no se puede modificar — es el identificador del alquiler.</span>
+              {isModified('placa') && (
+                <span className="form-hint">
+                  Para corregir una placa mal escrita. Los pagos anteriores se conservan en este alquiler.
+                </span>
+              )}
             </div>
 
             {/* Tipo de vehículo */}
@@ -224,8 +174,8 @@ export default function EditarAlquilerModal({
               {/* Advertencia si cambia el periodo */}
               {cambioPeriodo && (
                 <div className="periodo-warning">
-                  ⚠ Al cambiar el periodo, la próxima fecha de pago se recalculará
-                  automáticamente la próxima vez que se confirme un pago.
+                  ⚠ La próxima fecha de cobro no cambia sola. Revisá si hay que corregirla;
+                  después del siguiente pago avanzará con el nuevo periodo.
                 </div>
               )}
             </div>
@@ -246,12 +196,36 @@ export default function EditarAlquilerModal({
                 Tarifa base calculada: {formatMonto(tarifa)}
               </span>
             </div>
+
+            {/* Próxima fecha de cobro */}
+            {alquiler.estado === 'activo' && (
+              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                <label className="form-label" htmlFor="editar-fecha">Próxima fecha de cobro</label>
+                <input
+                  id="editar-fecha"
+                  className={`form-input ${isModified('proximoPago') ? 'modified' : ''}`}
+                  type="date"
+                  value={form.proximoPago}
+                  disabled={loading}
+                  onChange={e => update('proximoPago', e.target.value)}
+                />
+                <span className="form-hint">
+                  Avanza sola con cada pago. Cambiala solo para corregir un error: no registra ni anula pagos.
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Resumen de cambios */}
-          {hayCambios() && (
+          {hayCambios && (
             <div className="changes-preview" style={{ marginTop: 16 }}>
               <div className="changes-preview-title">Cambios pendientes</div>
+              {isModified('placa') && (
+                <div>• Placa: <strong>{alquiler.placa}</strong> → <strong>{form.placa || '—'}</strong></div>
+              )}
+              {isModified('proximoPago') && (
+                <div>• Próximo cobro: <strong>{formatFecha(alquiler.proximoPago)}</strong> → <strong>{formatFecha(form.proximoPago)}</strong></div>
+              )}
               {isModified('tipoVehiculo') && (
                 <div>• Vehículo: <strong>{labelVehiculo(alquiler.tipoVehiculo)}</strong> → <strong>{labelVehiculo(form.tipoVehiculo)}</strong></div>
               )}
@@ -266,6 +240,7 @@ export default function EditarAlquilerModal({
               )}
             </div>
           )}
+          {error && <div className="pago-error" role="alert">⚠ {error}</div>}
         </div>
 
         <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
@@ -285,7 +260,7 @@ export default function EditarAlquilerModal({
             </button>
             <button
               className="btn btn-primary"
-              disabled={!hayCambios() || loading}
+              disabled={!hayCambios || !valido || loading}
               onClick={() => setConfirmGuardar(true)}
             >
               {loading ? 'Guardando…' : 'Guardar cambios'}

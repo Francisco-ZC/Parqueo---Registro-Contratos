@@ -2,14 +2,16 @@ import { useState } from 'react';
 import '../css/Components.css';
 import '../css/NuevoClienteModal.css';
 import { ConfirmDialog } from './Uicomponents';
+import AvisoCedula from './AvisoCedula';
 import { calcTarifa, formatMonto, formatFecha } from '../utils/Formatters';
 import { calcularProximaFechaUI } from '../utils/DateUtils'; // ← centralizado
 import type {
-  ClienteInput, AlquilerInput, TipoVehiculo, TipoContrato, PeriodoCobro,
+  Cliente, ClienteInput, AlquilerInput, TipoVehiculo, TipoContrato, PeriodoCobro,
 } from '../models/Types';
 
 interface NuevoClienteModalProps {
   open: boolean;
+  clientes: Cliente[]; // para avisar si la cédula ya existe
   onClose: () => void;
   /** Devuelve null si se guardó, o el mensaje de error. */
   onGuardar: (data: ClienteInput) => Promise<string | null>;
@@ -25,7 +27,7 @@ function emptyAlquiler(): AlquilerInput {
   };
 }
 
-export default function NuevoClienteModal({ open, onClose, onGuardar }: NuevoClienteModalProps) {
+export default function NuevoClienteModal({ open, clientes, onClose, onGuardar }: NuevoClienteModalProps) {
   const [form, setForm]         = useState(EMPTY_CLIENTE);
   const [alquileres, setAlquileres] = useState<AlquilerInput[]>([]);
   const [confirmCancel, setConfirmCancel]   = useState(false);
@@ -107,6 +109,7 @@ export default function NuevoClienteModal({ open, onClose, onGuardar }: NuevoCli
               <label className="form-label">Cédula</label>
               <input className="form-input" placeholder="Ej: 1-0852-0341"
                 value={form.cedula} onChange={e => setForm(f => ({ ...f, cedula: e.target.value }))} />
+              <AvisoCedula clientes={clientes} cedula={form.cedula} />
             </div>
             <div className="form-group">
               <label className="form-label">Teléfono</label>

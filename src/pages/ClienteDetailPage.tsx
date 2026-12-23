@@ -1,8 +1,7 @@
 /**
- * PÁGINA: ClienteDetailPage — versión final
- * ==========================================
- * Integra EditarAlquilerModal para editar y eliminar alquileres.
- * El botón "Editar" en cada rental card abre el modal con los datos del alquiler.
+ * PÁGINA: ClienteDetailPage
+ * =========================
+ * Datos, alquileres e historial de pagos de un cliente.
  */
 
 import { useState } from 'react';
@@ -11,6 +10,7 @@ import '../css/ClienteDetailsPage.css';
 import { ConfirmDialog, StatusBadge, PeriodoBadge } from '../components/Uicomponents';
 import EditarClienteModal   from '../components/EditarClienteModal';
 import AgregarAlquilerModal from '../components/AgregarAlquilerModal';
+import TablaPagos           from '../components/TablaPagos';
 import EditarAlquilerModal  from '../components/EditarAlquilerModal';
 import ReactivarAlquilerModal from '../components/ReactivarAlquilerModal';
 import {
@@ -18,16 +18,24 @@ import {
 } from '../utils/Formatters';
 import { alquileresActivos, montosPorPeriodo, ultimoPago } from '../utils/Calculos';
 import { suspenderAlquiler } from '../services/alquilerService';
+import { archivarCliente, eliminarCliente, restaurarCliente } from '../services/clienteService';
 import { mensajeDeError } from '../services/errores';
 import type { Cliente, Alquiler, Pago, ToastType } from '../models/Types';
 
 interface ClienteDetailPageProps {
   cliente: Cliente;
+  clientes: Cliente[];
   pagos: Pago[] | null; // null si no se pudieron cargar
+  usuario: string; // email, queda en el historial de cambios
   onBack: () => void;
+  onAnularPago: (pago: Pago) => void;
   onDatosActualizados: () => Promise<void>;
   addToast: (msg: string, type?: ToastType) => void;
 }
+
+const MAX_HISTORIAL = 10;
+
+type AccionCliente = 'archivar' | 'restaurar' | 'eliminar';
 
 function textoUltimoPago(pagos: Pago[] | null, alquiler: Alquiler): string {
   if (!pagos) return 'No disponible';
@@ -36,23 +44,47 @@ function textoUltimoPago(pagos: Pago[] | null, alquiler: Alquiler): string {
 }
 
 export default function ClienteDetailPage({
-  cliente, pagos, onBack, onDatosActualizados, addToast,
+  cliente, clientes, pagos, usuario, onBack, onAnularPago, onDatosActualizados, addToast,
 }: ClienteDetailPageProps) {
   const [alquilerASuspender, setAlquilerASuspender] = useState<Alquiler | null>(null);
   const [alquilerAReactivar, setAlquilerAReactivar] = useState<Alquiler | null>(null);
   const [alquilerAEditar, setAlquilerAEditar]     = useState<Alquiler | null>(null); // editar/eliminar
   const [showEditarCliente, setShowEditarCliente] = useState(false);
   const [showAgregar, setShowAgregar]             = useState(false);
+  const [accionCliente, setAccionCliente]         = useState<AccionCliente | null>(null);
+  const [verTodos, setVerTodos]                   = useState(false);
 
   const initials   = getInitials(cliente.nombre);
   const montos     = montosPorPeriodo(alquileresActivos(cliente));
+  const historial  = (pagos ?? []).filter((p) => p.clienteId === cliente.id);
+  // Sin saber si tiene pagos no se ofrece eliminar
+  const vacio      = !!pagos && historial.length === 0 && cliente.alquileres.length === 0;
+
+  async function doAccionCliente(accion: AccionCliente) {
+    setAccionCliente(null);
+    const { hacer, listo } = {
+      archivar:  { hacer: archivarCliente,  listo: 'archivado' },
+      restaurar: { hacer: restaurarCliente, listo: 'restaurado' },
+      eliminar:  { hacer: eliminarCliente,  listo: 'eliminado' },
+    }[accion];
+    try {
+      await hacer(cliente.id, usuario);
+    } catch (err) {
+      console.error(`Error al ${accion} cliente:`, err);
+      addToast(mensajeDeError(err, `No se pudo ${accion} el cliente.`), 'error');
+      return;
+    }
+    addToast(`Cliente ${cliente.nombre} ${listo}.`, 'success');
+    if (accion !== 'restaurar') onBack();
+    await onDatosActualizados();
+  }
 
   async function doSuspender() {
     if (!alquilerASuspender) return;
     const { placa } = alquilerASuspender;
     setAlquilerASuspender(null);
     try {
-      await suspenderAlquiler(placa);
+      await suspenderAlquiler(placa, usuario);
       await onDatosActualizados();
       addToast(`Alquiler ${placa} suspendido.`, 'success');
     } catch (err) {
@@ -76,6 +108,7 @@ export default function ClienteDetailPage({
             {cliente.correo   && <span>✉ {cliente.correo}</span>}
           </div>
           <div className="detail-header-badges">
+            {cliente.archivado && <span className="detail-header-badge">🗄 Archivado</span>}
             <span className="detail-header-badge">{cliente.alquileres.length} alquiler(es)</span>
             {montos.map(({ periodo, monto }) => (
               <span className="detail-header-badge" key={periodo}>
@@ -92,6 +125,24 @@ export default function ClienteDetailPage({
           >
             ✏ Editar datos
           </button>
+          {vacio ? (
+            <button className="btn btn-danger-soft btn-sm" onClick={() => setAccionCliente('eliminar')}>
+              🗑 Eliminar
+            </button>
+          ) : cliente.archivado ? (
+            <button className="btn btn-success-soft btn-sm" onClick={() => doAccionCliente('restaurar')}>
+              ↩ Restaurar
+            </button>
+          ) : (
+            <button
+              className="btn btn-ghost btn-sm"
+              disabled={alquileresActivos(cliente).length > 0}
+              title={alquileresActivos(cliente).length > 0 ? 'Primero suspendé o eliminá sus alquileres activos' : ''}
+              onClick={() => setAccionCliente('archivar')}
+            >
+              🗄 Archivar
+            </button>
+          )}
         </div>
       </div>
 
@@ -124,9 +175,9 @@ export default function ClienteDetailPage({
             <div className="rentals-header-title">Alquileres</div>
             <button
               className="btn btn-primary btn-sm"
-              disabled={cliente.alquileres.length >= 4}
+              disabled={cliente.archivado || cliente.alquileres.length >= 4}
               onClick={() => setShowAgregar(true)}
-              title={cliente.alquileres.length >= 4 ? 'Máximo 4 alquileres' : ''}
+              title={cliente.archivado ? 'Primero restaurá al cliente' : cliente.alquileres.length >= 4 ? 'Máximo 4 alquileres' : ''}
             >
               + Agregar alquiler
             </button>
@@ -160,6 +211,8 @@ export default function ClienteDetailPage({
                           ✏ Editar
                         </button>
                         <button
+                          disabled={cliente.archivado}
+                          title={cliente.archivado ? 'Primero restaurá al cliente' : ''}
                           className={`btn btn-xs ${suspendido ? 'btn-success-soft' : 'btn-danger-soft'}`}
                           onClick={() => (suspendido ? setAlquilerAReactivar(alq) : setAlquilerASuspender(alq))}
                         >
@@ -207,16 +260,60 @@ export default function ClienteDetailPage({
         </div>
       </div>
 
+      {/* Historial de pagos */}
+      <div className="table-card historial-card">
+        <div className="table-header">
+          <div className="table-title">Historial de pagos</div>
+          {historial.length > MAX_HISTORIAL && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setVerTodos(!verTodos)}>
+              {verTodos ? 'Ver menos' : `Ver los ${historial.length}`}
+            </button>
+          )}
+        </div>
+        {historial.length === 0 ? (
+          <div className="empty-state" style={{ padding: 40 }}>
+            <div className="empty-title">{pagos ? 'Sin pagos registrados' : 'No se pudieron cargar los pagos'}</div>
+          </div>
+        ) : (
+          <TablaPagos
+            pagos={verTodos ? historial : historial.slice(0, MAX_HISTORIAL)}
+            onAnular={onAnularPago}
+          />
+        )}
+      </div>
+
       {/* Modales */}
-      <EditarClienteModal
-        open={showEditarCliente}
-        cliente={cliente}
-        onClose={() => setShowEditarCliente(false)}
-        onGuardado={async nombre => {
-          await onDatosActualizados();
-          addToast(`Datos de ${nombre} actualizados.`, 'success');
-          setShowEditarCliente(false);
-        }}
+      {showEditarCliente && (
+        <EditarClienteModal
+          cliente={cliente}
+          clientes={clientes}
+          onClose={() => setShowEditarCliente(false)}
+          onGuardado={async nombre => {
+            setShowEditarCliente(false);
+            addToast(`Datos de ${nombre} actualizados.`, 'success');
+            await onDatosActualizados();
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={accionCliente === 'archivar'}
+        icon="🗄"
+        title="¿Archivar cliente?"
+        msg={<><strong>{cliente.nombre}</strong> saldrá de la lista principal. Sus pagos se conservan y se puede restaurar después.</>}
+        acceptLabel="Sí, archivar"
+        onAccept={() => doAccionCliente('archivar')}
+        onCancel={() => setAccionCliente(null)}
+      />
+      <ConfirmDialog
+        open={accionCliente === 'eliminar'}
+        icon="🗑"
+        title="¿Eliminar cliente?"
+        msg={<>Se eliminará a <strong>{cliente.nombre}</strong>. No se puede deshacer.</>}
+        acceptLabel="Sí, eliminar"
+        danger
+        onAccept={() => doAccionCliente('eliminar')}
+        onCancel={() => setAccionCliente(null)}
       />
 
       <AgregarAlquilerModal
@@ -231,22 +328,25 @@ export default function ClienteDetailPage({
       />
 
       {/* Modal editar/eliminar alquiler */}
-      <EditarAlquilerModal
-        open={!!alquilerAEditar}
-        alquiler={alquilerAEditar}
-        clienteNombre={cliente.nombre}
-        onClose={() => setAlquilerAEditar(null)}
-        onGuardado={async () => {
-          await onDatosActualizados();
-          addToast(`Alquiler ${alquilerAEditar?.placa} actualizado.`, 'success');
-          setAlquilerAEditar(null);
-        }}
-        onEliminado={async () => {
-          await onDatosActualizados();
-          addToast(`Alquiler ${alquilerAEditar?.placa} eliminado.`, 'success');
-          setAlquilerAEditar(null);
-        }}
-      />
+      {alquilerAEditar && (
+        <EditarAlquilerModal
+          alquiler={alquilerAEditar}
+          clienteNombre={cliente.nombre}
+          usuario={usuario}
+          onClose={() => setAlquilerAEditar(null)}
+          onFallo={() => void onDatosActualizados()}
+          onGuardado={async placa => {
+            setAlquilerAEditar(null);
+            addToast(`Alquiler ${placa} actualizado.`, 'success');
+            await onDatosActualizados();
+          }}
+          onEliminado={async () => {
+            setAlquilerAEditar(null);
+            addToast(`Alquiler ${alquilerAEditar.placa} eliminado.`, 'success');
+            await onDatosActualizados();
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={!!alquilerASuspender}
@@ -262,6 +362,7 @@ export default function ClienteDetailPage({
       {alquilerAReactivar && (
         <ReactivarAlquilerModal
           alquiler={alquilerAReactivar}
+          usuario={usuario}
           onClose={() => setAlquilerAReactivar(null)}
           onReactivado={async () => {
             setAlquilerAReactivar(null);

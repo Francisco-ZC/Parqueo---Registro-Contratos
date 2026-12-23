@@ -1,34 +1,24 @@
 /**
  * COMPONENTE: EditarClienteModal
  * ================================
- * Modal para editar los datos personales de un cliente existente.
- * No edita alquileres — eso se hace desde ClienteDetailPage directamente.
- *
- * FLUJO:
- * 1. Se abre con los datos actuales del cliente pre-cargados
- * 2. El admin modifica los campos que necesita
- * 3. Al guardar → llama actualizarCliente() en Firestore
- * 4. El padre llama recargarClientes() para reflejar el cambio
- *
- * Props:
- * - open: si el modal está visible
- * - cliente: el cliente a editar (sus datos se pre-cargan en el form)
- * - onClose: cierra sin guardar
- * - onGuardado: callback que el padre usa para recargar datos y mostrar toast
+ * Edita los datos personales de un cliente. Se monta solo mientras está abierto.
  */
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import "../css/Components.css";
 import "../css/EditarClienteModal.css";
 import { ConfirmDialog } from "./Uicomponents";
+import AvisoCedula from "./AvisoCedula";
 import { actualizarCliente } from "../services/clienteService";
+import { mensajeDeError } from "../services/errores";
+import "../css/ConfirmarPagoModal.css";
 import type { Cliente } from "../models/Types";
 
 interface EditarClienteModalProps {
-  open: boolean;
-  cliente: Cliente | null;
+  cliente: Cliente;
+  clientes: Cliente[]; // para avisar si la cédula ya existe
   onClose: () => void;
-  onGuardado: (nombre: string) => void; // el padre muestra el toast con el nombre
+  onGuardado: (nombre: string) => void;
 }
 
 interface FormState {
@@ -39,92 +29,49 @@ interface FormState {
 }
 
 export default function EditarClienteModal({
-  open,
-  cliente,
-  onClose,
-  onGuardado,
+  cliente, clientes, onClose, onGuardado,
 }: EditarClienteModalProps) {
-  const [form, setForm]       = useState<FormState>({ nombre: "", cedula: "", telefono: "", correo: "" });
+  const [form, setForm] = useState<FormState>({
+    nombre:   cliente.nombre,
+    cedula:   cliente.cedula   ?? "",
+    telefono: cliente.telefono ?? "",
+    correo:   cliente.correo   ?? "",
+  });
   const [loading, setLoading] = useState(false);
+  const [error, setError]     = useState<string | null>(null);
   const [confirmGuardar, setConfirmGuardar] = useState(false);
 
-  /**
-   * Cada vez que el modal se abre con un cliente diferente,
-   * pre-cargamos el formulario con sus datos actuales.
-   *
-   * useEffect con [cliente, open] como dependencias significa:
-   * "ejecutá esto cada vez que `cliente` u `open` cambien".
-   */
-  useEffect(() => {
-    if (cliente && open) {
-      setForm({
-        nombre:   cliente.nombre          ?? "",
-        cedula:   cliente.cedula          ?? "",
-        telefono: cliente.telefono        ?? "",
-        correo:   cliente.correo          ?? "",
-      });
-    }
-  }, [cliente, open]);
-
-  /**
-   * Detecta si el admin realmente cambió algo respecto al valor original.
-   * Si no cambió nada, deshabilitamos el botón de guardar.
-   * Comparamos string a string — null del cliente se trata como "".
-   */
-  function haycambios(): boolean {
-    if (!cliente) return false;
-    return (
-      form.nombre   !== (cliente.nombre    ?? "") ||
-      form.cedula   !== (cliente.cedula    ?? "") ||
-      form.telefono !== (cliente.telefono  ?? "") ||
-      form.correo   !== (cliente.correo    ?? "")
-    );
-  }
-
   async function doGuardar() {
-    if (!cliente) return;
     setLoading(true);
+    setError(null);
     setConfirmGuardar(false);
-
     try {
-      /**
-       * Construimos el objeto de actualización solo con campos que tienen valor.
-       * Firestore no acepta undefined — usamos spread condicional igual que
-       * en handleGuardarCliente del App.tsx.
-       *
-       * Si el campo quedó vacío, enviamos explícitamente null para
-       * borrar el valor anterior en Firestore (a diferencia de omitirlo,
-       * que dejaría el valor viejo intacto).
-       */
+      // Un campo vacío se envía como "" para borrar el valor anterior
       await actualizarCliente(cliente.id, {
         nombre:   form.nombre.trim(),
-        cedula:   form.cedula.trim()   || "",
-        telefono: form.telefono.trim() || "",
-        correo:   form.correo.trim()   || "",
+        cedula:   form.cedula.trim(),
+        telefono: form.telefono.trim(),
+        correo:   form.correo.trim(),
       });
-
-      onGuardado(form.nombre.trim());
-      onClose();
     } catch (err) {
       console.error("Error actualizando cliente:", err);
-    } finally {
+      setError(mensajeDeError(err, "No se pudieron guardar los cambios. Intentá de nuevo."));
       setLoading(false);
+      return;
     }
+    onGuardado(form.nombre.trim());
   }
 
   // Determina si un campo fue modificado para aplicar estilo visual
   function isModified(field: keyof FormState): boolean {
-    if (!cliente) return false;
-    const original = (cliente[field as keyof Cliente] as string) ?? "";
-    return form[field] !== original;
+    return form[field] !== (cliente[field] ?? "");
   }
 
-  if (!open || !cliente) return null;
-
-  const canSave = form.nombre.trim().length > 0 && haycambios() && !loading;
+  const hayCambios = (Object.keys(form) as (keyof FormState)[]).some(isModified);
+  const canSave = form.nombre.trim().length > 0 && hayCambios && !loading;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay" onClick={loading ? undefined : onClose}>
       <div className="modal modal-md" onClick={(e) => e.stopPropagation()}>
 
         <div className="modal-header">
@@ -160,6 +107,7 @@ export default function EditarClienteModal({
                 disabled={loading}
                 onChange={(e) => setForm((f) => ({ ...f, cedula: e.target.value }))}
               />
+              <AvisoCedula clientes={clientes} cedula={form.cedula} exceptoId={cliente.id} />
             </div>
 
             {/* Teléfono */}
@@ -189,7 +137,7 @@ export default function EditarClienteModal({
           </div>
 
           {/* Preview de cambios pendientes */}
-          {haycambios() && (
+          {hayCambios && (
             <div className="changes-preview">
               <div className="changes-preview-title">Cambios pendientes</div>
               {isModified("nombre")   && <div>• Nombre: <strong>{form.nombre}</strong></div>}
@@ -198,6 +146,7 @@ export default function EditarClienteModal({
               {isModified("correo")   && <div>• Correo: <strong>{form.correo   || "—"}</strong></div>}
             </div>
           )}
+          {error && <div className="pago-error" role="alert">⚠ {error}</div>}
         </div>
 
         <div className="modal-footer">

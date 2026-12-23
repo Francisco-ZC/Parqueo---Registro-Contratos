@@ -1,7 +1,8 @@
 /**
  * MODELO: Pago
  * ============
- * Registro histórico e inmutable de cada cobro confirmado.
+ * Registro histórico de cada cobro confirmado. Lo único que puede cambiar es
+ * su anulación.
  *
  * COLECCIÓN: /pago/{autoId}
  *
@@ -34,5 +35,10 @@ export interface Pago {
   medioPago?: MedioPago;
   referencia?: string;      // Número de comprobante, si se anotó
   operacionId?: string;     // Agrupa los pagos confirmados juntos
+  // Un pago nunca se borra: se anula y queda en el historial
+  anulado?: true;
+  anuladoEn?: Timestamp;
+  anuladoPor?: string;
+  motivoAnulacion?: string;
 }
 

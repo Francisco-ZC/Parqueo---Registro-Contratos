@@ -15,17 +15,19 @@ import {
   getDoc,
   getDocs,
   updateDoc,
-  deleteDoc,
   doc,
   serverTimestamp,
   runTransaction,
   query,
   orderBy,
+  where,
   DocumentSnapshot,
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { crearAlquileresEnTx } from "./alquilerService";
+import { registrarCambioEnTx } from "./cambioService";
+import { ErrorNegocio } from "./errores";
 import type { AlquilerInput } from "../models/Alquiler";
 import type { Cliente, ClienteInput } from "../models/Cliente";
 
@@ -107,36 +109,64 @@ export async function obtenerTodosLosClientes(): Promise<Cliente[]> {
 }
 
 // ─────────────────────────────────────────────────────────────
-// UPDATE — Actualizar campos de un cliente
+// UPDATE — Actualizar los datos personales
 // ─────────────────────────────────────────────────────────────
-/**
- * Actualiza uno o varios campos de un cliente existente.
- *
- * `Partial<ClienteInput>` significa "cualquier subconjunto de los campos".
- * Por ejemplo: actualizarCliente("abc", { telefono: "8888-8888" })
- * solo modifica el teléfono — los demás campos no se tocan.
- *
- * `updateDoc` hace una actualización parcial (merge), NO reemplaza el documento.
- */
 export async function actualizarCliente(
   id: string,
   cambios: Partial<ClienteInput>
 ): Promise<void> {
-  const docRef = doc(db, COLECCION, id);
-  await updateDoc(docRef, cambios);
+  await updateDoc(doc(db, COLECCION, id), cambios);
 }
 
 // ─────────────────────────────────────────────────────────────
-// DELETE — Eliminar un cliente
+// ARCHIVAR / RESTAURAR / ELIMINAR
 // ─────────────────────────────────────────────────────────────
-/**
- * Elimina permanentemente un cliente de Firestore.
- *
- * IMPORTANTE: esto NO elimina automáticamente sus alquileres ni pagos.
- * La UI debe verificar que el cliente no tenga alquileres activos antes de
- * permitir la eliminación, o bien eliminarlos en cascada en un paso previo.
- */
-export async function eliminarCliente(id: string): Promise<void> {
-  const docRef = doc(db, COLECCION, id);
-  await deleteDoc(docRef);
+async function documentosDe(coleccion: "alquiler" | "pago", clienteId: string) {
+  return (await getDocs(query(collection(db, coleccion), where("clienteId", "==", clienteId)))).docs;
+}
+
+/** Saca al cliente de la lista principal, sin tocar sus pagos. */
+export async function archivarCliente(id: string, usuario: string): Promise<void> {
+  const alquileres = await documentosDe("alquiler", id);
+  if (alquileres.some((a) => a.data().estado === "activo")) {
+    throw new ErrorNegocio("Suspendé o eliminá los alquileres activos antes de archivar al cliente.");
+  }
+  await cambiarArchivado(id, true, usuario);
+}
+
+export async function restaurarCliente(id: string, usuario: string): Promise<void> {
+  await cambiarArchivado(id, false, usuario);
+}
+
+async function cambiarArchivado(id: string, archivado: boolean, usuario: string): Promise<void> {
+  const ref = doc(db, COLECCION, id);
+  await runTransaction(db, async (tx) => {
+    if (!(await tx.get(ref)).exists()) throw new ErrorNegocio("El cliente ya no existe.");
+    tx.update(ref, { archivado });
+    registrarCambioEnTx(tx, {
+      entidad: "cliente", entidadId: id, clienteId: id, accion: archivado ? "archivar" : "restaurar",
+      antes: { archivado: !archivado }, despues: { archivado }, usuario,
+    });
+  });
+}
+
+/** Solo para clientes sin alquileres ni pagos, ni siquiera anulados. */
+export async function eliminarCliente(id: string, usuario: string): Promise<void> {
+  const [alquileres, pagos] = await Promise.all([
+    documentosDe("alquiler", id),
+    documentosDe("pago", id),
+  ]);
+  if (alquileres.length > 0 || pagos.length > 0) {
+    throw new ErrorNegocio("Este cliente tiene alquileres o pagos. Archivalo para conservar su historial.");
+  }
+  const ref = doc(db, COLECCION, id);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new ErrorNegocio("El cliente ya no existe.");
+    tx.delete(ref);
+    registrarCambioEnTx(tx, {
+      entidad: "cliente", entidadId: id, clienteId: id, accion: "eliminar",
+      antes: { nombre: snap.data().nombre }, despues: {}, usuario,
+    });
+  });
 }

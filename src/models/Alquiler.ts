@@ -48,6 +48,7 @@ export interface Alquiler {
   proximoPago: Timestamp;       // Próxima fecha de vencimiento (campo cacheado)
   ultimaFechaPago: Timestamp;   // Última fecha en que se confirmó el pago
   estado: EstadoAlquiler;       // activo | suspendido
+  placasAnteriores?: string[];  // placas corregidas; los pagos viejos siguen con ellas
 }
 
 /**
@@ -60,7 +61,7 @@ export interface Alquiler {
  */
 export type AlquilerInput = Omit<
   Alquiler,
-  "placa" | "ultimaFechaPago" | "estado" | "proximoPago"
+  "placa" | "ultimaFechaPago" | "estado" | "proximoPago" | "placasAnteriores"
 > & {
   placa: string;               // Requerido en la creación (usado como doc ID)
   fechaPrimerPago: Timestamp;  // El usuario selecciona la primera fecha de pago

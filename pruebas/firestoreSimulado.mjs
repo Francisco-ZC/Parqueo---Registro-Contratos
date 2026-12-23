@@ -93,6 +93,7 @@ export async function runTransaction(_db, fn) {
       },
       set: (ref, data) => { escrituras.push([ref.path, data, false]); },
       update: (ref, data) => { escrituras.push([ref.path, data, true]); },
+      delete: (ref) => { escrituras.push([ref.path, null]); },
     });
     await esperar();
     if (control.fallo) {
@@ -101,7 +102,10 @@ export async function runTransaction(_db, fn) {
       throw Object.assign(new Error(code), { code });
     }
     if ([...leidos].some(([path, v]) => version(path) !== v)) continue;
-    escrituras.forEach((e) => escribir(...e));
+    escrituras.forEach(([path, data, combinar]) => {
+      if (data) escribir(path, data, combinar);
+      else DB.delete(path);
+    });
     return resultado;
   }
   throw Object.assign(new Error('aborted'), { code: 'aborted' });

@@ -60,16 +60,18 @@ export function useClientes(): UseClientesResult {
             // Fechas en hora local, nunca en UTC
             proximoPago:     fechaISO(a.proximoPago.toDate()),
             estado:          a.estado,
+            placasAnteriores: a.placasAnteriores,
           }));
 
           // Construir el Cliente UI combinado.
           return {
             id:        c.id,
             nombre:    c.nombre,
-            cedula:    c.cedula   ?? null,
-            telefono:  c.telefono ?? null,
-            correo:    c.correo   ?? null,
+            cedula:    c.cedula   || null,
+            telefono:  c.telefono || null,
+            correo:    c.correo   || null,
             createdAt: c.creadoEn ? fechaISO(c.creadoEn.toDate()) : null,
+            archivado: c.archivado ?? false,
             alquileres: alquileresUI,
           } satisfies Cliente;
         })

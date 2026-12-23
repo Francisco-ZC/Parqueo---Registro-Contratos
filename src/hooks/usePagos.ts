@@ -53,6 +53,10 @@ export function usePagos(): UsePagosResult {
         medioPago:     p.medioPago,
         referencia:    p.referencia,
         operacionId:   p.operacionId,
+        anulado:       p.anulado ?? false,
+        anuladoEn:     p.anuladoEn ? fechaISO(p.anuladoEn.toDate()) : undefined,
+        anuladoPor:    p.anuladoPor,
+        motivoAnulacion: p.motivoAnulacion,
       }));
 
       setPagos(pagosUI);

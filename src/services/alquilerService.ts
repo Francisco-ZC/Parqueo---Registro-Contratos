@@ -8,11 +8,15 @@
 
 import {
   collection, doc, runTransaction, getDoc, getDocs,
-  updateDoc, deleteDoc, query, where, orderBy,
-  type DocumentSnapshot, type QueryDocumentSnapshot, type Timestamp, type Transaction,
+  query, where, orderBy,
+  type DocumentSnapshot, type QueryDocumentSnapshot, type Transaction,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import type { Alquiler, AlquilerInput } from '../models/Alquiler';
+import type {
+  Alquiler, AlquilerInput, EstadoAlquiler, PeriodoCobro, TipoContrato, TipoVehiculo,
+} from '../models/Alquiler';
+import { fechaISO, isoATimestamp } from '../utils/DateUtils';
+import { registrarCambioEnTx } from './cambioService';
 import { ErrorNegocio } from './errores';
 
 const COLECCION = 'alquiler';
@@ -108,36 +112,128 @@ export async function obtenerAlquileresActivos(): Promise<Alquiler[]> {
   return snapshot.docs.map(snapshotAAlquiler);
 }
 
-// ─── UPDATE ───────────────────────────────────────────────────
-export async function actualizarAlquiler(
-  placa: string,
-  cambios: Partial<Omit<Alquiler, 'placa' | 'clienteId'>>
+// ─── EDITAR ───────────────────────────────────────────────────
+export interface AlquilerCambios {
+  placa: string;
+  tipoVehiculo: TipoVehiculo;
+  tipoContrato: TipoContrato;
+  periodo: PeriodoCobro;
+  monto: number;
+  proximoPago: string; // ISO
+}
+
+/**
+ * Guarda los campos que cambiaron respecto a `visto` (lo que el usuario tenía
+ * en pantalla). La placa es el ID del documento: corregirla crea el alquiler con
+ * la placa nueva y borra el anterior, en la misma transacción.
+ */
+export async function editarAlquiler(
+  visto: AlquilerCambios,
+  form: AlquilerCambios,
+  usuario: string
 ): Promise<void> {
-  await updateDoc(doc(db, COLECCION, placa), cambios);
+  const placaNueva = normalizarPlaca(form.placa);
+  if (!placaNueva || placaNueva.includes('/')) {
+    throw new ErrorNegocio('Escribí una placa válida, sin el símbolo "/".');
+  }
+  if (!(form.monto > 0)) throw new ErrorNegocio('El monto debe ser mayor que cero.');
+  if (!form.proximoPago) throw new ErrorNegocio('Falta la próxima fecha de cobro.');
+
+  const nuevo   = { ...form, placa: placaNueva };
+  const campos  = (Object.keys(nuevo) as (keyof AlquilerCambios)[]).filter((k) => nuevo[k] !== visto[k]);
+  if (campos.length === 0) return;
+  const elegir  = (de: AlquilerCambios) => Object.fromEntries(campos.map((k) => [k, de[k]]));
+  const datos: Record<string, unknown> = elegir(nuevo);
+  delete datos.placa; // es el ID del documento, no un campo
+  if (datos.proximoPago) datos.proximoPago = isoATimestamp(nuevo.proximoPago);
+
+  const ref      = doc(db, COLECCION, visto.placa);
+  const refNueva = doc(db, COLECCION, placaNueva);
+  const cambiaPlaca = placaNueva !== visto.placa;
+
+  await runTransaction(db, async (tx) => {
+    const snap     = await tx.get(ref);
+    const ocupada  = cambiaPlaca && (await tx.get(refNueva)).exists();
+    if (!snap.exists()) throw new ErrorNegocio(`El alquiler ${visto.placa} ya no existe.`);
+    if (ocupada) {
+      throw new ErrorNegocio(`La placa ${placaNueva} ya está registrada en otro alquiler, activo o suspendido.`);
+    }
+    const actual = snap.data() as Omit<Alquiler, 'placa'>;
+    if (
+      actual.monto !== visto.monto || actual.periodo !== visto.periodo ||
+      fechaISO(actual.proximoPago.toDate()) !== visto.proximoPago
+    ) {
+      throw new ErrorNegocio(
+        `El alquiler ${visto.placa} cambió mientras lo editabas. Cerrá y revisá los datos antes de intentar de nuevo.`
+      );
+    }
+
+    if (cambiaPlaca) {
+      const anteriores = [...(actual.placasAnteriores ?? []), visto.placa].filter((p) => p !== placaNueva);
+      tx.set(refNueva, { ...actual, ...datos, placasAnteriores: anteriores });
+      tx.delete(ref);
+    } else {
+      tx.update(ref, datos);
+    }
+    registrarCambioEnTx(tx, {
+      entidad: 'alquiler', entidadId: placaNueva, clienteId: actual.clienteId,
+      accion: 'editar', antes: elegir(visto), despues: elegir(nuevo), usuario,
+    });
+  });
 }
 
 // ─── SUSPENDER / REACTIVAR ────────────────────────────────────
-export async function suspenderAlquiler(placa: string): Promise<void> {
-  await updateDoc(doc(db, COLECCION, placa), { estado: 'suspendido' });
+async function leerParaCambiar(tx: Transaction, placa: string, estado?: EstadoAlquiler) {
+  const ref  = doc(db, COLECCION, placa);
+  const snap = await tx.get(ref);
+  if (!snap.exists()) throw new ErrorNegocio(`El alquiler ${placa} ya no existe.`);
+  const actual = snap.data() as Omit<Alquiler, 'placa'>;
+  if (estado && actual.estado !== estado) {
+    throw new ErrorNegocio(`El alquiler ${placa} ya estaba ${actual.estado}. Revisá los datos.`);
+  }
+  return { ref, actual, fecha: fechaISO(actual.proximoPago.toDate()) };
+}
+
+export async function suspenderAlquiler(placa: string, usuario: string): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const { ref, actual, fecha } = await leerParaCambiar(tx, placa, 'activo');
+    tx.update(ref, { estado: 'suspendido' });
+    registrarCambioEnTx(tx, {
+      entidad: 'alquiler', entidadId: placa, clienteId: actual.clienteId, accion: 'suspender',
+      antes: { estado: 'activo', proximoPago: fecha }, despues: { estado: 'suspendido' }, usuario,
+    });
+  });
 }
 
 /**
  * Exige la nueva fecha de cobro: con la anterior, el alquiler aparecería vencido
  * por todo el tiempo que estuvo suspendido.
  */
-export async function reactivarAlquiler(placa: string, proximoPago: Timestamp): Promise<void> {
-  const ref = doc(db, COLECCION, placa);
+export async function reactivarAlquiler(
+  placa: string,
+  proximoPago: string,
+  usuario: string
+): Promise<void> {
   await runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    if (!snap.exists()) throw new ErrorNegocio(`El alquiler ${placa} ya no existe.`);
-    if (snap.data().estado !== 'suspendido') {
-      throw new ErrorNegocio(`El alquiler ${placa} ya estaba activo. Revisá los datos.`);
-    }
-    tx.update(ref, { estado: 'activo', proximoPago });
+    const { ref, actual, fecha } = await leerParaCambiar(tx, placa, 'suspendido');
+    tx.update(ref, { estado: 'activo', proximoPago: isoATimestamp(proximoPago) });
+    registrarCambioEnTx(tx, {
+      entidad: 'alquiler', entidadId: placa, clienteId: actual.clienteId, accion: 'reactivar',
+      antes: { estado: 'suspendido', proximoPago: fecha }, despues: { estado: 'activo', proximoPago }, usuario,
+    });
   });
 }
 
-// ─── DELETE ───────────────────────────────────────────────────
-export async function eliminarAlquiler(placa: string): Promise<void> {
-  await deleteDoc(doc(db, COLECCION, placa));
+// ─── ELIMINAR ─────────────────────────────────────────────────
+/** Los pagos del alquiler se conservan en el historial del cliente. */
+export async function eliminarAlquiler(placa: string, usuario: string): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const { ref, actual, fecha } = await leerParaCambiar(tx, placa);
+    const { tipoVehiculo, tipoContrato, periodo, monto, estado } = actual;
+    tx.delete(ref);
+    registrarCambioEnTx(tx, {
+      entidad: 'alquiler', entidadId: placa, clienteId: actual.clienteId, accion: 'eliminar',
+      antes: { tipoVehiculo, tipoContrato, periodo, monto, estado, proximoPago: fecha }, despues: {}, usuario,
+    });
+  });
 }
