@@ -18,7 +18,7 @@
  */
 
 import { useState, useEffect } from "react";
-import "../css/components.css";
+import "../css/Components.css";
 import "../css/EditarClienteModal.css";
 import { ConfirmDialog } from "./Uicomponents";
 import { actualizarCliente } from "../services/clienteService";
@@ -218,7 +218,7 @@ export default function EditarClienteModal({
         open={confirmGuardar}
         icon="✏️"
         title="¿Guardar cambios?"
-        msg={`Se actualizarán los datos de <strong>${cliente.nombre}</strong>.`}
+        msg={<>Se actualizarán los datos de <strong>{cliente.nombre}</strong>.</>}
         acceptLabel="Guardar"
         cancelLabel="Revisar"
         onAccept={doGuardar}

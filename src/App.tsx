@@ -21,18 +21,17 @@ import NuevoClienteModal  from "./components/NuevoClienteModal";
 import ConfirmarPagoModal from "./components/ConfirmarPagoModal";
 import { ToastArea }      from "./components/Uicomponents";
 
-import { crearCliente }                                                    from "./services/clienteService";
-import { crearAlquiler, confirmarPagoYAvanzar }    from "./services/alquilerService";
-//cambiarEstadoAlquiler
-import { crearPago }                                                       from "./services/pagoService";
+import { crearClienteConAlquileres } from "./services/clienteService";
+import { registrarPagos }  from "./services/pagoService";
+import { mensajeDeError }  from "./services/errores";
+import { isoATimestamp }   from "./utils/DateUtils";
+import { formatMonto }     from "./utils/Formatters";
 import { logout }                                                          from "./services/authService"; // ← Fix 3
-import { Timestamp }                                                       from "firebase/firestore";
 
-import type { Cliente, ClienteInput, ToastItem, ToastType } from "./models/Types";
-//import { todayISO } from "./utils/DateUtils";
+import type { Cliente, ClienteInput, PagoSolicitud, ToastItem, ToastType } from "./models/Types";
 
-import "./css/variables.css";
-import "./css/components.css";
+import "./css/Variables.css";
+import "./css/Components.css";
 import "./App.css";
 
 type ActiveView = "dashboard" | "detalle" | "reportes";
@@ -86,30 +85,25 @@ function AppRouter() {
 
   // ─── HANDLERS ─────────────────────────────────────────────────
 
-  async function handleConfirmarPago(cliente: Cliente, registradoPor: string) {
-    const activos = cliente.alquileres.filter((a) => a.estado === "activo");
+  /** Devuelve null si se registró, o el mensaje de error para el modal. */
+  async function handleConfirmarPago(cliente: Cliente, solicitud: PagoSolicitud): Promise<string | null> {
     try {
-      await Promise.all(
-        activos.map(async (alquiler) => {
-          await confirmarPagoYAvanzar(alquiler.placa);
-          await crearPago({
-            clienteId:     cliente.id,
-            placa:         alquiler.placa,
-            monto:         alquiler.monto,
-            registradoPor,
-            clienteNombre: cliente.nombre,
-          });
-        })
-      );
-      await Promise.all([recargarClientes(), recargarPagos()]);
-      const total = activos.reduce((s, a) => s + a.monto, 0);
-      addToast(`Pago de ${cliente.nombre} confirmado. ₡${total.toLocaleString("es-CR")}.`, "success");
+      await registrarPagos({
+        ...solicitud,
+        clienteId:     cliente.id,
+        clienteNombre: cliente.nombre,
+        registradoPor: usuario.email,
+      });
     } catch (err) {
-      console.error("Error confirmando pago:", err);
-      addToast("Error al confirmar el pago. Intentá de nuevo.", "error");
-    } finally {
-      setClienteParaPago(null);
+      console.error("Error registrando pago:", err);
+      // Lo que se ve puede estar desactualizado: se refresca detrás del modal
+      void Promise.all([recargarClientes(), recargarPagos()]);
+      return mensajeDeError(err, "No se pudo registrar el pago. Intentá de nuevo.");
     }
+    const total = solicitud.items.reduce((s, i) => s + i.monto * i.periodos, 0);
+    addToast(`Pago de ${cliente.nombre} registrado: ${formatMonto(total)}.`, "success");
+    void Promise.all([recargarClientes(), recargarPagos()]);
+    return null;
   }
 
   /**
@@ -126,40 +120,29 @@ function AppRouter() {
    * Si `valor` es '' (vacío), la condición es falsa y el campo
    * simplemente no existe en el objeto — Firestore lo acepta sin problema.
    */
-  async function handleGuardarCliente(data: ClienteInput) {
+  /** Devuelve null si se guardó, o el mensaje de error para el modal. */
+  async function handleGuardarCliente(data: ClienteInput): Promise<string | null> {
     try {
-      const nuevoCliente = await crearCliente({
-        nombre: data.nombre,
-        // Solo incluimos el campo si tiene contenido real
-        ...(data.cedula.trim()    ? { cedula:    data.cedula.trim()    } : {}),
-        ...(data.telefono.trim()  ? { telefono:  data.telefono.trim()  } : {}),
-        ...(data.correo.trim()    ? { correo:    data.correo.trim()    } : {}),
-      });
-
-      if (data.alquileres.length > 0) {
-        await Promise.all(
-          data.alquileres.map((alq) =>
-            crearAlquiler({
-              placa:           alq.placa,
-              clienteId:       nuevoCliente.id,
-              tipoVehiculo:    alq.tipoVehiculo,
-              tipoContrato:    alq.tipoContrato,
-              periodo:         alq.periodo,
-              monto:           alq.monto,
-              fechaPrimerPago: Timestamp.fromDate(
-                new Date(alq.fechaPrimerPago + "T00:00:00")
-              ),
-            })
-          )
-        );
-      }
-
-      await recargarClientes();
-      addToast(`Cliente "${data.nombre}" guardado correctamente.`, "success");
+      await crearClienteConAlquileres(
+        {
+          nombre: data.nombre.trim(),
+          // Solo incluimos el campo si tiene contenido real
+          ...(data.cedula.trim()    ? { cedula:    data.cedula.trim()    } : {}),
+          ...(data.telefono.trim()  ? { telefono:  data.telefono.trim()  } : {}),
+          ...(data.correo.trim()    ? { correo:    data.correo.trim()    } : {}),
+        },
+        data.alquileres.map(({ fechaPrimerPago, ...alq }) => ({
+          ...alq,
+          fechaPrimerPago: isoATimestamp(fechaPrimerPago),
+        }))
+      );
     } catch (err) {
       console.error("Error guardando cliente:", err);
-      addToast("Error al guardar el cliente. Intentá de nuevo.", "error");
+      return mensajeDeError(err, "No se pudo guardar el cliente. Intentá de nuevo.");
     }
+    addToast(`Cliente "${data.nombre.trim()}" guardado correctamente.`, "success");
+    void recargarClientes();
+    return null;
   }
 
   /**
@@ -278,13 +261,15 @@ function AppRouter() {
         onGuardar={handleGuardarCliente}
       />
 
-      <ConfirmarPagoModal
-        open={!!clienteParaPago}
-        cliente={clienteParaPago}
-        registradoPor={usuario.email}
-        onClose={() => setClienteParaPago(null)}
-        onConfirmar={handleConfirmarPago}
-      />
+      {clienteParaPago && (
+        <ConfirmarPagoModal
+          key={clienteParaPago.id}
+          cliente={clienteParaPago}
+          registradoPor={usuario.email}
+          onClose={() => setClienteParaPago(null)}
+          onConfirmar={(solicitud) => handleConfirmarPago(clienteParaPago, solicitud)}
+        />
+      )}
 
       <ToastArea toasts={toasts} />
     </div>

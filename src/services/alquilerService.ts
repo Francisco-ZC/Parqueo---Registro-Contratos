@@ -1,20 +1,19 @@
 /**
- * SERVICIO: alquilerService — fechas centralizadas
- * =================================================
- * CAMBIO: calcularProximoPago() ahora importa la lógica de
- * calcularProximaFechaTimestamp() de dateUtils en lugar de
- * tener su propia implementación. Una sola fuente de verdad.
+ * SERVICIO: alquilerService
+ * =========================
+ * El avance de la fecha de cobro al pagar está en pagoService → registrarPagos().
  *
  * COLECCIÓN: /alquiler/{placa}
  */
 
 import {
-  collection, doc, setDoc, getDoc, getDocs,
-  updateDoc, deleteDoc, query, where, orderBy, DocumentSnapshot, QueryDocumentSnapshot,
+  collection, doc, runTransaction, getDoc, getDocs,
+  updateDoc, deleteDoc, query, where, orderBy,
+  type DocumentSnapshot, type QueryDocumentSnapshot, type Transaction,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import type { Alquiler, AlquilerInput, EstadoAlquiler } from '../models/Alquiler';
-import { calcularProximaFechaTimestamp} from '../utils/DateUtils';
+import { ErrorNegocio } from './errores';
 
 const COLECCION = 'alquiler';
 
@@ -23,18 +22,63 @@ function snapshotAAlquiler(s: DocumentSnapshot | QueryDocumentSnapshot): Alquile
 }
 
 // ─── CREATE ───────────────────────────────────────────────────
-export async function crearAlquiler(input: AlquilerInput): Promise<Alquiler> {
-  const { placa, fechaPrimerPago, ...resto } = input;
+/** La placa es el ID del documento: siempre sin espacios sobrantes y en mayúscula. */
+export function normalizarPlaca(placa: string): string {
+  return placa.trim().toUpperCase();
+}
 
-  const datos: Omit<Alquiler, 'placa'> = {
-    ...resto,
-    proximoPago:     fechaPrimerPago,
-    ultimaFechaPago: fechaPrimerPago,
-    estado:          'activo',
-  };
+/**
+ * Agrega la creación de varios alquileres a una transacción. Rechaza las placas
+ * que ya existen: escribir encima borraría el alquiler de otro cliente.
+ * Debe llamarse antes de cualquier escritura de la transacción.
+ */
+export async function crearAlquileresEnTx(
+  tx: Transaction,
+  inputs: AlquilerInput[]
+): Promise<void> {
+  const placas = inputs.map((i) => normalizarPlaca(i.placa));
 
-  await setDoc(doc(db, COLECCION, placa), datos);
-  return { placa, ...datos };
+  placas.forEach((placa, n) => {
+    if (!placa || placa.includes('/')) {
+      throw new ErrorNegocio('Escribí una placa válida, sin el símbolo "/".');
+    }
+    if (placas.indexOf(placa) !== n) {
+      throw new ErrorNegocio(`La placa ${placa} está repetida.`);
+    }
+    if (!(inputs[n].monto > 0)) {
+      throw new ErrorNegocio(`El monto de ${placa} debe ser mayor que cero.`);
+    }
+  });
+
+  const refs  = placas.map((placa) => doc(db, COLECCION, placa));
+  const snaps = await Promise.all(refs.map((ref) => tx.get(ref)));
+
+  snaps.forEach((snap, n) => {
+    if (snap.exists()) {
+      throw new ErrorNegocio(
+        `La placa ${placas[n]} ya está registrada en otro alquiler, activo o suspendido.`
+      );
+    }
+  });
+
+  inputs.forEach((input, n) => {
+    const { fechaPrimerPago } = input;
+    const datos: Omit<Alquiler, 'placa'> = {
+      clienteId:       input.clienteId,
+      tipoVehiculo:    input.tipoVehiculo,
+      tipoContrato:    input.tipoContrato,
+      periodo:         input.periodo,
+      monto:           input.monto,
+      proximoPago:     fechaPrimerPago,
+      ultimaFechaPago: fechaPrimerPago,
+      estado:          'activo',
+    };
+    tx.set(refs[n], datos);
+  });
+}
+
+export async function crearAlquiler(input: AlquilerInput): Promise<void> {
+  await runTransaction(db, (tx) => crearAlquileresEnTx(tx, [input]));
 }
 
 // ─── READ: uno ────────────────────────────────────────────────
@@ -70,29 +114,6 @@ export async function actualizarAlquiler(
   cambios: Partial<Omit<Alquiler, 'placa' | 'clienteId'>>
 ): Promise<void> {
   await updateDoc(doc(db, COLECCION, placa), cambios);
-}
-
-// ─── CONFIRMAR PAGO → avanzar fecha ──────────────────────────
-/**
- * Usa calcularProximaFechaTimestamp() de dateUtils — misma función
- * que usan los formularios para el preview. Garantiza que lo que
- * se muestra en "próximo pago será el..." coincide con lo que se guarda.
- */
-export async function confirmarPagoYAvanzar(placa: string): Promise<void> {
-  const alquiler = await obtenerAlquilerPorPlaca(placa);
-  if (!alquiler) throw new Error(`Alquiler ${placa} no encontrado.`);
-
-  // La fecha base para calcular la siguiente es el proximoPago actual
-  // (la fecha que está venciendo), no la fecha de hoy.
-  const nuevaFecha = calcularProximaFechaTimestamp(
-    alquiler.proximoPago,
-    alquiler.periodo
-  );
-
-  await updateDoc(doc(db, COLECCION, placa), {
-    ultimaFechaPago: alquiler.proximoPago, // archivamos la fecha que se pagó
-    proximoPago:     nuevaFecha,           // avanzamos a la siguiente
-  });
 }
 
 // ─── SUSPENDER / REACTIVAR ────────────────────────────────────

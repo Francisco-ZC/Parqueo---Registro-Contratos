@@ -6,7 +6,7 @@
  */
 
 import { useState } from 'react';
-import '../css/components.css';
+import '../css/Components.css';
 import '../css/ClienteDetailsPage.css';
 import { ConfirmDialog, StatusBadge, PeriodoBadge } from '../components/Uicomponents';
 import EditarClienteModal   from '../components/EditarClienteModal';
@@ -248,8 +248,8 @@ export default function ClienteDetailPage({
         title={alquilerEnAccion?.estado === 'activo' ? '¿Suspender alquiler?' : '¿Reactivar alquiler?'}
         msg={
           alquilerEnAccion?.estado === 'activo'
-            ? `El alquiler de la placa <strong>${alquilerEnAccion?.placa}</strong> quedará suspendido y no sumará al cobro.`
-            : `El alquiler de la placa <strong>${alquilerEnAccion?.placa}</strong> volverá a estar activo.`
+            ? <>El alquiler de la placa <strong>{alquilerEnAccion?.placa}</strong> quedará suspendido y no sumará al cobro.</>
+            : <>El alquiler de la placa <strong>{alquilerEnAccion?.placa}</strong> volverá a estar activo.</>
         }
         acceptLabel={alquilerEnAccion?.estado === 'activo' ? 'Sí, suspender' : 'Sí, reactivar'}
         danger={alquilerEnAccion?.estado === 'activo'}

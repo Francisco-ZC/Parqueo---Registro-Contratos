@@ -19,6 +19,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { obtenerTodosLosClientes } from "../services/clienteService";
 import { obtenerAlquileresPorCliente } from "../services/alquilerService";
+import { fechaISO, todayISO } from "../utils/DateUtils";
 import type { Cliente } from "../models/Types";
 
 interface UseClientesResult {
@@ -56,10 +57,9 @@ export function useClientes(): UseClientesResult {
             tipoContrato:    a.tipoContrato,
             periodo:         a.periodo,
             monto:           a.monto,
-            // .toDate() convierte Timestamp a Date de JS,
-            // .toISOString().slice(0,10) lo convierte a 'YYYY-MM-DD'
-            proximoPago:     a.proximoPago.toDate().toISOString().slice(0, 10),
-            ultimaFechaPago: a.ultimaFechaPago.toDate().toISOString().slice(0, 10),
+            // Fechas en hora local, nunca en UTC
+            proximoPago:     fechaISO(a.proximoPago.toDate()),
+            ultimaFechaPago: fechaISO(a.ultimaFechaPago.toDate()),
             estado:          a.estado,
           }));
 
@@ -74,8 +74,8 @@ export function useClientes(): UseClientesResult {
             telefono:  c.telefono ?? null,
             correo:    c.correo   ?? null,
             createdAt: c.createdAt
-              ? c.createdAt.toDate().toISOString().slice(0, 10)
-              : new Date().toISOString().slice(0, 10), // fallback si es null
+              ? fechaISO(c.createdAt.toDate())
+              : todayISO(), // fallback si es null
             alquileres: alquileresUI,
           } satisfies Cliente;
         })

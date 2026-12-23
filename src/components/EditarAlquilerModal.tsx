@@ -28,7 +28,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import '../css/components.css';
+import '../css/Components.css';
 import '../css/EditarAlquilerModal.css';
 import { ConfirmDialog } from './Uicomponents';
 import { calcTarifa, formatMonto, labelVehiculo, labelContrato, labelPeriodo } from '../utils/Formatters';
@@ -299,7 +299,7 @@ export default function EditarAlquilerModal({
         open={confirmGuardar}
         icon="✏️"
         title="¿Guardar cambios?"
-        msg={`Se actualizará el alquiler de la placa <strong>${alquiler.placa}</strong>.`}
+        msg={<>Se actualizará el alquiler de la placa <strong>{alquiler.placa}</strong>.</>}
         acceptLabel="Guardar"
         cancelLabel="Revisar"
         onAccept={doGuardar}
@@ -311,7 +311,7 @@ export default function EditarAlquilerModal({
         open={confirmEliminar}
         icon="🗑"
         title="¿Eliminar alquiler?"
-        msg={`Se eliminará permanentemente el alquiler de la placa <strong>${alquiler.placa}</strong> de <strong>${clienteNombre}</strong>. El historial de pagos se conserva.`}
+        msg={<>Se eliminará permanentemente el alquiler de la placa <strong>{alquiler.placa}</strong> de <strong>{clienteNombre}</strong>. El historial de pagos se conserva.</>}
         acceptLabel="Sí, eliminar"
         cancelLabel="Cancelar"
         danger

@@ -5,23 +5,15 @@
  * Importar SOLO desde aquí — nunca calcular fechas inline en componentes.
  *
  *
- * SEMANAL: siempre +7 días calendario. Simple, no cambia.
+ * SEMANAL: siempre +7 días calendario.
  *
- * QUINCENAL: dividir el mes en dos mitades fijas.
- *   - Primera mitad: días 1–15 → siguiente quincena es día 16 del mismo mes
- *     o día 1 del mes siguiente si estamos en la segunda mitad
- *   - Segunda mitad: días 16–fin → siguiente quincena es día 1 del mes siguiente
- *   Esto garantiza exactamente dos quincenas por mes, sin importar cuántos días tenga.
+ * QUINCENAL: se cobra el 15 y el último día del mes (28, 29, 30 o 31).
  *
- * MENSUAL: mismo día del mes siguiente, con manejo especial de fin de mes.
- *   - Si el día de pago es el último día del mes (ej: 31 en mayo, 28 en febrero),
- *     se guarda internamente como día 31 (convenio "fin de mes") y siempre cae
- *     en el último día del mes siguiente.
- *   - Si el día es 29 o 30 y el mes siguiente no los tiene, igual cae en el último.
- *   - Cualquier otro día (ej: 15) siempre cae en el 15 del mes siguiente.
+ * MENSUAL: del 1 al 27 conserva su día. Del 28 en adelante se cobra
+ *   siempre el último día del mes.
  *
  * CÓMO USAR:
- *   import { calcularProximaFechaUI, calcularProximaFechaTimestamp } from '../utils/dateUtils';
+ *   import { calcularProximaFechaUI, calcularProximaFechaTimestamp } from '../utils/DateUtils';
  *
  *   // Para mostrar en la UI (preview en formularios):
  *   const preview = calcularProximaFechaUI('2025-05-31', 'mensual'); // '2025-06-30'
@@ -43,13 +35,15 @@ function ultimoDiaDelMes(año: number, mes: number): number {
   return new Date(año, mes + 1, 0).getDate();
 }
 
-/**
- * Determina si una fecha cae en el "fin de mes" de su mes.
- * Consideramos "fin de mes" si el día ES el último día del mes.
- * Ejemplo: 31 mayo → true, 30 abril → true (abril tiene 30), 30 mayo → false
- */
-function esFindeMes(fecha: Date): boolean {
-  return fecha.getDate() === ultimoDiaDelMes(fecha.getFullYear(), fecha.getMonth());
+/** A partir de este día, un contrato mensual se cobra siempre a fin de mes. */
+const DIA_FIN_DE_MES = 28;
+
+/** Date → 'YYYY-MM-DD' en hora local. No usar toISOString(): convierte a UTC. */
+export function fechaISO(fecha: Date): string {
+  const y  = fecha.getFullYear();
+  const m  = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dd = String(fecha.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -77,53 +71,16 @@ function siguienteFecha(base: Date, periodo: PeriodoCobro): Date {
     }
 
     case 'quincenal': {
-      /**
-       * Dividimos cada mes en dos quincenas fijas:
-       * Quincena 1: días 1–15   → siguiente pago: día 16 del mismo mes
-       * Quincena 2: días 16–fin → siguiente pago: día 1 del mes siguiente
-       *
-       * Esto garantiza exactamente 2 cobros por mes, siempre en las
-       * mismas "mitades" del mes, sin importar días entre fechas exactas.
-       */
-      if (dia <= 15) {
-        // Estamos en la primera quincena → siguiente es el 16 de este mes
-        return new Date(año, mes, 16);
-      } else {
-        // Estamos en la segunda quincena → siguiente es el 1 del mes siguiente
-        return new Date(año, mes + 1, 1);
-      }
+      const ultimo = ultimoDiaDelMes(año, mes);
+      if (dia < 15)     return new Date(año, mes, 15);
+      if (dia < ultimo) return new Date(año, mes, ultimo);
+      return new Date(año, mes + 1, 15);
     }
 
     case 'mensual': {
-      /**
-       * Regla de fin de mes:
-       * Si hoy es el último día del mes (ej: 31 mayo, 30 abril, 28 feb en año no bisiesto),
-       * el próximo pago también debe caer en el último día del mes siguiente.
-       *
-       * Para cualquier otro día, simplemente mantenemos el mismo día número.
-       * Si ese día no existe en el mes siguiente (ej: 31 en junio que tiene 30),
-       * igual caemos en el último día disponible.
-       */
-      const mesSiguiente  = mes + 1; // JS maneja el overflow: mes 12 → enero del año siguiente
-      const maxDiaSig     = ultimoDiaDelMes(año, mesSiguiente);
-
-      let diaDestino: number;
-      if (esFindeMes(base)) {
-        // Fin de mes → siempre cae en el último día del mes siguiente
-        diaDestino = maxDiaSig;
-      } else {
-        // Día específico → mismo día, ajustado si el mes no lo tiene
-        diaDestino = Math.min(dia, maxDiaSig);
-      }
-
-      return new Date(año, mesSiguiente, diaDestino);
+      const ultimoSig = ultimoDiaDelMes(año, mes + 1);
+      return new Date(año, mes + 1, dia >= DIA_FIN_DE_MES ? ultimoSig : dia);
     }
-
-    default:
-      // Fallback seguro — no debería llegar aquí con TypeScript estricto
-      const r = new Date(base);
-      r.setMonth(r.getMonth() + 1);
-      return r;
   }
 }
 
@@ -148,7 +105,36 @@ export function calcularProximaFechaUI(
 ): string {
   const base      = new Date(fechaBase + 'T00:00:00');
   const siguiente = siguienteFecha(base, periodo);
-  return siguiente.toISOString().slice(0, 10);
+  return fechaISO(siguiente);
+}
+
+/**
+ * Los próximos `cantidad` vencimientos, empezando por `proximoPago` inclusive.
+ * Son las fechas que cubre un pago de varios periodos.
+ */
+export function calcularVencimientos(
+  proximoPago: string,
+  periodo: PeriodoCobro,
+  cantidad: number
+): string[] {
+  const fechas: string[] = [];
+  let actual = proximoPago;
+  for (let i = 0; i < cantidad; i++) {
+    fechas.push(actual);
+    actual = calcularProximaFechaUI(actual, periodo);
+  }
+  return fechas;
+}
+
+/** Cuántos periodos vencieron y siguen sin pagarse, contando hoy. */
+export function contarPeriodosVencidos(proximoPago: string, periodo: PeriodoCobro): number {
+  let n = 0;
+  let actual = proximoPago;
+  while (daysUntil(actual) <= 0) {
+    n++;
+    actual = calcularProximaFechaUI(actual, periodo);
+  }
+  return n;
 }
 
 /**
@@ -156,8 +142,7 @@ export function calcularProximaFechaUI(
  * devuelve el nuevo Timestamp para guardar como proximoPago.
  *
  * Usado en:
- * - alquilerService.ts → confirmarPagoYAvanzar()
- * - alquilerService.ts → calcularProximoPago() (helper interno del servicio)
+ * - pagoService.ts → registrarPagos()
  */
 export function calcularProximaFechaTimestamp(
   base: Timestamp,
@@ -213,10 +198,5 @@ export function calcRowStatus(
 
 /** Hoy como string ISO 'YYYY-MM-DD' en hora local */
 export function todayISO(): string {
-  const d = new Date();
-  // Construimos manualmente para usar hora local, no UTC
-  const y  = d.getFullYear();
-  const m  = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${dd}`;
+  return fechaISO(new Date());
 }

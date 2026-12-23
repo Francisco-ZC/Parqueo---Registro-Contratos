@@ -4,7 +4,7 @@
  * Funciones para formatear números, monedas y fechas para mostrar en la UI.
  */
 
-import type { PeriodoCobro, TipoVehiculo, TipoContrato } from '../models/Types';
+import type { MedioPago, PeriodoCobro, TipoVehiculo, TipoContrato } from '../models/Types';
 
 /** Formatea un número como moneda costarricense: ₡30,000 */
 export function formatMonto(monto: number): string {
@@ -14,7 +14,8 @@ export function formatMonto(monto: number): string {
 /** Formatea una fecha ISO como '01 jun. 2025' */
 export function formatFecha(dateStr: string | null | undefined): string {
   if (!dateStr) return '—';
-  return new Date(dateStr).toLocaleDateString('es-CR', {
+  // T00:00:00 → hora local. Sin esto se lee como UTC y muestra el día anterior.
+  return new Date(dateStr + 'T00:00:00').toLocaleDateString('es-CR', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -58,7 +59,7 @@ export function labelContrato(contrato: TipoContrato): string {
  */
 const TARIFAS: Record<TipoVehiculo, Record<PeriodoCobro, number>> = {
   liviano: { mensual: 30_000, quincenal: 15_000, semanal: 7_500},//  cuatrimestral: 110_000 },
-  moto:    { mensual: 15_000, quincenal:  7_500, semanal: 4_000},//  cuatrimestral:  55_000 },
+  moto:    { mensual: 15_000, quincenal:  7_500, semanal: 3_750},//  cuatrimestral:  55_000 },
   pesado:  { mensual: 30_000, quincenal: 15_000, semanal: 7_500},// cuatrimestral: 165_000 },
 };
 
@@ -69,6 +70,17 @@ export function calcTarifa(
 ): number {
   const base = TARIFAS[tipo]?.[periodo] ?? 0;
   return contrato === 'ambos' ? base * 2 : base;
+}
+
+/** Devuelve el label del medio de pago */
+export function labelMedioPago(medio: MedioPago): string {
+  const map: Record<MedioPago, string> = {
+    efectivo:      'Efectivo',
+    sinpe:         'SINPE Móvil',
+    transferencia: 'Transferencia',
+    otro:          'Otro',
+  };
+  return map[medio] ?? medio;
 }
 
 /** Iniciales de un nombre para el avatar (máx. 2) */

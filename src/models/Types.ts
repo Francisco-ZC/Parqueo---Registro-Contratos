@@ -47,6 +47,28 @@ export interface Pago {
   fechaPago: string;        // ISO date string
   registradoPor: string;    // email del usuario que confirmó
   clienteNombre: string;    // denormalizado para mostrar en reportes sin join
+  // Los pagos anteriores a diciembre de 2026 no tienen los campos siguientes
+  vencimiento?: string;     // ISO date string del cobro que cubre
+  periodo?: PeriodoCobro;
+  medioPago?: MedioPago;
+  referencia?: string;
+  operacionId?: string;     // igual en todos los pagos confirmados juntos
+}
+
+export type MedioPago = 'efectivo' | 'sinpe' | 'transferencia' | 'otro';
+
+/** Un vehículo dentro de una confirmación de pago */
+export interface PagoItem {
+  placa: string;
+  monto: number;            // por periodo, tal como se mostró en pantalla
+  proximoPago: string;      // ISO, tal como se mostró en pantalla
+  periodos: number;         // cuántos vencimientos seguidos se pagan
+}
+
+export interface PagoSolicitud {
+  items: PagoItem[];
+  medioPago: MedioPago;
+  referencia: string;
 }
 
 // ─── USUARIO (colección /usuario en Firestore) ──────────────

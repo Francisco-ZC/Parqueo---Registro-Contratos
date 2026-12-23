@@ -21,13 +21,14 @@
  */
 
 import { useState } from 'react';
-import '../css/components.css';
+import '../css/Components.css';
 import '../css/NuevoClienteModal.css';
 import '../css/AgregarAlquilerModal.css';
 import { ConfirmDialog } from './Uicomponents';
 import { calcTarifa, formatMonto, formatFecha, labelVehiculo, labelContrato, labelPeriodo } from '../utils/Formatters';
 import { calcularProximaFechaUI, isoATimestamp } from '../utils/DateUtils'; // ← centralizado
 import { crearAlquiler } from '../services/alquilerService';
+import { mensajeDeError } from '../services/errores';
 import type { Cliente, TipoVehiculo, TipoContrato, PeriodoCobro } from '../models/Types';
 
 interface AgregarAlquilerModalProps {
@@ -92,7 +93,7 @@ export default function AgregarAlquilerModal({ open, cliente, onClose, onGuardad
       reset(); onGuardado();
     } catch (err) {
       console.error('Error creando alquiler:', err);
-      setError('Ocurrió un error al guardar. Intentá de nuevo.');
+      setError(mensajeDeError(err, 'Ocurrió un error al guardar. Intentá de nuevo.'));
     } finally {
       setLoading(false);
     }
@@ -107,10 +108,10 @@ export default function AgregarAlquilerModal({ open, cliente, onClose, onGuardad
     ? calcularProximaFechaUI(form.fechaPrimerPago, form.periodo)
     : null;
 
-  const canSave = form.placa.trim().length > 0 && form.fechaPrimerPago.length > 0 && !loading;
+  const canSave = form.placa.trim().length > 0 && form.fechaPrimerPago.length > 0 && form.monto > 0 && !loading;
 
   return (
-    <div className="modal-overlay" onClick={() => { reset(); onClose(); }}>
+    <div className="modal-overlay" onClick={() => { if (!loading) { reset(); onClose(); } }}>
       <div className="modal modal-md" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <div>
@@ -231,7 +232,7 @@ export default function AgregarAlquilerModal({ open, cliente, onClose, onGuardad
       </div>
 
       <ConfirmDialog open={confirmGuardar} icon="🚗" title="¿Agregar alquiler?"
-        msg={`Se registrará la placa <strong>${form.placa}</strong> para <strong>${cliente?.nombre}</strong>.`}
+        msg={<>Se registrará la placa <strong>{form.placa}</strong> para <strong>{cliente?.nombre}</strong>.</>}
         acceptLabel="Agregar" cancelLabel="Revisar"
         onAccept={doGuardar} onCancel={() => setConfirmGuardar(false)} />
     </div>

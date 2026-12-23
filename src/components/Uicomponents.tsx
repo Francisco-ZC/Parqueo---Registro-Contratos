@@ -7,7 +7,8 @@
  * Se importan donde se necesiten desde cualquier página o componente.
  */
 
-import '../css/components.css';
+import '../css/Components.css';
+import type { ReactNode } from 'react';
 import type { ToastItem, PeriodoCobro } from '../models/Types';
 import { daysUntil, diasDePeriodo } from '../utils/DateUtils';
 import { labelPeriodo } from '../utils/Formatters';
@@ -70,8 +71,7 @@ interface ConfirmDialogProps {
   open: boolean;
   icon: string;
   title: string;
-  /** Puede incluir HTML básico como <strong> */
-  msg: string;
+  msg: ReactNode;
   acceptLabel?: string;
   cancelLabel?: string;
   danger?: boolean;
@@ -98,8 +98,7 @@ export function ConfirmDialog({
         <div className="modal-body" style={{ paddingTop: 28 }}>
           <div className="dialog-icon">{icon}</div>
           <div className="dialog-title">{title}</div>
-          {/* dangerouslySetInnerHTML es seguro aquí porque el msg viene de nuestro propio código */}
-          <div className="dialog-msg" dangerouslySetInnerHTML={{ __html: msg }} />
+          <div className="dialog-msg">{msg}</div>
         </div>
         <div className="modal-footer">
           <button className="btn btn-ghost" onClick={onCancel}>

@@ -12,19 +12,21 @@
 
 import {
   collection,
-  addDoc,
   getDoc,
   getDocs,
   updateDoc,
   deleteDoc,
   doc,
   serverTimestamp,
+  runTransaction,
   query,
   orderBy,
   DocumentSnapshot,
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { crearAlquileresEnTx } from "./alquilerService";
+import type { AlquilerInput } from "../models/Alquiler";
 import type { Cliente, ClienteInput } from "../models/Cliente";
 
 // Nombre de la colección — constante para evitar errores de tipeo.
@@ -51,25 +53,25 @@ function snapshotACliente(
 // CREATE — Crear un nuevo cliente
 // ─────────────────────────────────────────────────────────────
 /**
- * Agrega un cliente nuevo a Firestore.
+ * Crea el cliente y sus alquileres en una sola transacción: si una placa ya
+ * existe, tampoco se crea el cliente y se puede corregir sin duplicarlo.
  *
- * `addDoc` genera automáticamente un ID único para el documento.
  * `serverTimestamp()` le pide al servidor de Firestore que registre
  * la hora exacta — más confiable que usar el reloj del navegador.
  */
-export async function crearCliente(input: ClienteInput): Promise<Cliente> {
-  const ref = collection(db, COLECCION);
+export async function crearClienteConAlquileres(
+  input: ClienteInput,
+  alquileres: Omit<AlquilerInput, "clienteId">[]
+): Promise<void> {
+  const ref = doc(collection(db, COLECCION)); // ID generado, aún sin escribir
 
-  const docRef = await addDoc(ref, {
-    ...input,
-    creadoEn: serverTimestamp(),
+  await runTransaction(db, async (tx) => {
+    await crearAlquileresEnTx(
+      tx,
+      alquileres.map((a) => ({ ...a, clienteId: ref.id }))
+    );
+    tx.set(ref, { ...input, creadoEn: serverTimestamp() });
   });
-
-  return {
-    id: docRef.id,
-    ...input,
-    createdAt: null as unknown as Cliente["createdAt"], // el servidor lo establece
-  };
 }
 
 // ─────────────────────────────────────────────────────────────

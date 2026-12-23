@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import '../css/components.css';
+import '../css/Components.css';
 import '../css/NuevoClienteModal.css';
 import { ConfirmDialog } from './Uicomponents';
 import { calcTarifa, formatMonto, formatFecha } from '../utils/Formatters';
@@ -11,7 +11,8 @@ import type {
 interface NuevoClienteModalProps {
   open: boolean;
   onClose: () => void;
-  onGuardar: (data: ClienteInput) => void;
+  /** Devuelve null si se guardó, o el mensaje de error. */
+  onGuardar: (data: ClienteInput) => Promise<string | null>;
 }
 
 const EMPTY_CLIENTE = { nombre: '', cedula: '', telefono: '', correo: '' };
@@ -29,8 +30,10 @@ export default function NuevoClienteModal({ open, onClose, onGuardar }: NuevoCli
   const [alquileres, setAlquileres] = useState<AlquilerInput[]>([]);
   const [confirmCancel, setConfirmCancel]   = useState(false);
   const [confirmGuardar, setConfirmGuardar] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError]         = useState<string | null>(null);
 
-  function reset() { setForm(EMPTY_CLIENTE); setAlquileres([]); }
+  function reset() { setForm(EMPTY_CLIENTE); setAlquileres([]); setError(null); }
 
   function updateAlquiler(i: number, field: keyof AlquilerInput, value: string | number) {
     setAlquileres(prev => {
@@ -45,11 +48,35 @@ export default function NuevoClienteModal({ open, onClose, onGuardar }: NuevoCli
   }
 
   function tryClose() {
+    if (guardando) return;
     if (form.nombre || alquileres.length > 0) setConfirmCancel(true);
     else { reset(); onClose(); }
   }
 
-  function doGuardar() { onGuardar({ ...form, alquileres }); reset(); onClose(); setConfirmGuardar(false); }
+  function validar(): string | null {
+    for (const [i, a] of alquileres.entries()) {
+      if (!a.placa.trim())      return `Falta la placa del vehículo ${i + 1}.`;
+      if (!a.fechaPrimerPago)   return `Falta la fecha del primer pago del vehículo ${i + 1}.`;
+      if (!(a.monto > 0))       return `El monto del vehículo ${i + 1} debe ser mayor que cero.`;
+    }
+    return null;
+  }
+
+  function pedirConfirmacion() {
+    const problema = validar();
+    setError(problema);
+    if (!problema) setConfirmGuardar(true);
+  }
+
+  // El formulario se cierra solo si se guardó: así no se pierde lo escrito
+  async function doGuardar() {
+    setConfirmGuardar(false);
+    setGuardando(true);
+    const fallo = await onGuardar({ ...form, alquileres });
+    setGuardando(false);
+    if (fallo) setError(fallo);
+    else { reset(); onClose(); }
+  }
 
   if (!open) return null;
 
@@ -108,7 +135,7 @@ export default function NuevoClienteModal({ open, onClose, onGuardar }: NuevoCli
           {alquileres.map((v, i) => {
             /**
              * CÁLCULO CENTRALIZADO del preview.
-             * calcularProximaFechaUI usa la MISMA lógica que confirmarPagoYAvanzar.
+             * calcularProximaFechaUI usa la MISMA lógica que registrarPagos.
              * Lo que se muestra aquí es exactamente lo que se va a guardar.
              */
             const proximaFechaISO = v.fechaPrimerPago
@@ -196,13 +223,21 @@ export default function NuevoClienteModal({ open, onClose, onGuardar }: NuevoCli
               + Agregar alquiler
             </button>
           )}
+
+          {error && (
+            <div role="alert" style={{ marginTop: 12, padding: '10px 14px', background: 'var(--danger-bg)',
+              border: '1px solid var(--danger-bd)', borderRadius: 'var(--radius-sm)',
+              color: 'var(--danger)', fontSize: 13 }}>
+              ⚠ {error}
+            </div>
+          )}
         </div>
 
         <div className="modal-footer">
-          <button className="btn btn-ghost" onClick={tryClose}>Cancelar</button>
-          <button className="btn btn-primary" disabled={!form.nombre.trim()}
-            onClick={() => setConfirmGuardar(true)}>
-            Guardar cliente
+          <button className="btn btn-ghost" onClick={tryClose} disabled={guardando}>Cancelar</button>
+          <button className="btn btn-primary" disabled={!form.nombre.trim() || guardando}
+            onClick={pedirConfirmacion}>
+            {guardando ? 'Guardando…' : 'Guardar cliente'}
           </button>
         </div>
       </div>
@@ -214,7 +249,7 @@ export default function NuevoClienteModal({ open, onClose, onGuardar }: NuevoCli
         onCancel={() => setConfirmCancel(false)} />
 
       <ConfirmDialog open={confirmGuardar} icon="✅" title="¿Confirmar registro?"
-        msg={`Se guardará el cliente <strong>${form.nombre}</strong> con <strong>${alquileres.length}</strong> alquiler(es).`}
+        msg={<>Se guardará el cliente <strong>{form.nombre}</strong> con <strong>{alquileres.length}</strong> alquiler(es).</>}
         acceptLabel="Aceptar" cancelLabel="Seguir editando"
         onAccept={doGuardar} onCancel={() => setConfirmGuardar(false)} />
     </div>

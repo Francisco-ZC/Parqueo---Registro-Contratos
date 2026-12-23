@@ -18,6 +18,7 @@
  */
 
 import { Timestamp } from "firebase/firestore";
+import type { MedioPago, PeriodoCobro } from "./Types";
 
 export interface Pago {
   id: string;               // ID auto-generado por Firestore
@@ -27,10 +28,11 @@ export interface Pago {
   fechaPago: Timestamp;     // Timestamp del servidor al confirmar
   registradoPor: string;    // Email del admin que confirmó (de Firebase Auth)
   clienteNombre: string;    // Denormalizado desde cliente.nombre para reportes
+  // Los pagos anteriores a diciembre de 2026 no tienen los campos siguientes
+  vencimiento?: Timestamp;  // Fecha de cobro que cubre este pago
+  periodo?: PeriodoCobro;   // Snapshot del periodo al pagar
+  medioPago?: MedioPago;
+  referencia?: string;      // Número de comprobante, si se anotó
+  operacionId?: string;     // Agrupa los pagos confirmados juntos
 }
 
-/**
- * PagoInput: lo que se necesita para registrar un nuevo pago.
- * Omitimos `id` (auto-generado) y `fechaPago` (lo pone el servidor con serverTimestamp).
- */
-export type PagoInput = Omit<Pago, "id" | "fechaPago">;

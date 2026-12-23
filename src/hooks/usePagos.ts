@@ -15,6 +15,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { obtenerTodosLosPagos } from "../services/pagoService";
+import { fechaISO } from "../utils/DateUtils";
 import type { Pago } from "../models/Types";
 
 interface UsePagosResult {
@@ -41,11 +42,17 @@ export function usePagos(): UsePagosResult {
         clienteId:     p.clienteId,
         placa:         p.placa,
         monto:         p.monto,
-        // Timestamp → string ISO
-        fechaPago:     p.fechaPago.toDate().toISOString().slice(0, 10),
+        // Timestamp → string ISO en hora local (en UTC, un pago de la noche
+        // quedaría con fecha del día siguiente)
+        fechaPago:     fechaISO(p.fechaPago.toDate()),
         registradoPor: p.registradoPor,
         // Ya viene guardado en el documento — sin query extra
         clienteNombre: p.clienteNombre,
+        vencimiento:   p.vencimiento ? fechaISO(p.vencimiento.toDate()) : undefined,
+        periodo:       p.periodo,
+        medioPago:     p.medioPago,
+        referencia:    p.referencia,
+        operacionId:   p.operacionId,
       }));
 
       setPagos(pagosUI);

@@ -1,0 +1,36 @@
+rules_version = '2';
+
+// Solo entran las dos cuentas administradoras, identificadas por su UID
+// (Authentication → Users). Para cambiar de persona, cambiar aquí su UID.
+// PLANTILLA: los UID reales no se suben al repositorio. Publicarla sin
+// reemplazarlos deja a todos por fuera.
+// No se publica con `firebase deploy` mientras firebase.json no la mencione.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Tener sesión no basta: cualquier cuenta de Google puede iniciarla.
+    function esAdmin() {
+      return request.auth != null
+        && request.auth.uid in ['UID_ADMIN_1', 'UID_ADMIN_2'];
+    }
+
+    match /cliente/{id} {
+      allow read, write: if esAdmin();
+    }
+
+    match /alquiler/{placa} {
+      allow read, write: if esAdmin();
+    }
+
+    // Los pagos no se modifican ni se borran. La anulación llega en la fase 3.
+    match /pago/{id} {
+      allow read: if esAdmin();
+      allow create: if esAdmin()
+        && request.resource.data.monto is number
+        && request.resource.data.monto > 0
+        && request.resource.data.fechaPago == request.time
+        && request.resource.data.registradoPor == request.auth.token.email;
+      allow update, delete: if false;
+    }
+  }
+}

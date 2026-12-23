@@ -1,0 +1,66 @@
+.pago-vehiculo {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.pago-vehiculo.incluido { background: var(--surface2); border-color: var(--border2); }
+
+.pago-vehiculo-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  cursor: pointer;
+}
+.pago-vehiculo-top input { width: 18px; height: 18px; accent-color: var(--blue-mid); }
+
+.pago-placa { font-size: 11px; padding: 2px 7px; }
+.pago-tipo  { font-size: 12px; color: var(--text-2); }
+.pago-monto { margin-left: auto; font-family: var(--font-head); font-weight: 700; font-size: 13px; }
+
+.pago-estado         { margin-top: 6px; font-size: 12px; color: var(--text-3); }
+.pago-estado.vencido { color: var(--danger); font-weight: 600; }
+
+.pago-periodos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.pago-cubre { color: var(--text-3); }
+
+.pago-otros-titulo { margin: 16px 0 8px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+
+.pago-resumen-fila {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pago-resumen-fechas { margin-top: 6px; font-size: 12px; color: var(--text-2); line-height: 1.6; }
+.pago-resumen-meta   { margin-top: 12px; font-size: 12px; color: var(--text-3); }
+
+.pago-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  font-family: var(--font-head);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--blue);
+}
+
+.pago-aviso,
+.pago-error {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.pago-aviso { background: var(--warn-bg);   border: 1px solid var(--warn-bd);   color: #92400E; }
+.pago-error { background: var(--danger-bg); border: 1px solid var(--danger-bd); color: var(--danger); }
