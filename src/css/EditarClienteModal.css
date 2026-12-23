@@ -9,7 +9,7 @@
 .form-input.modified,
 .form-select.modified {
   border-color: var(--blue-mid);
-  background: #F0F7FF;
+  background: var(--surface2);
 }
 
 /* Sección de cambios pendientes */
@@ -20,7 +20,7 @@
   border: 1px solid var(--sky-light);
   border-radius: var(--radius-sm);
   font-size: 12px;
-  color: #0369A1;
+  color: var(--blue);
   line-height: 1.7;
 }
 

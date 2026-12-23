@@ -8,6 +8,7 @@
 
 import type { Celda, Reporte, TipoDato } from './Reportes';
 import { formatFecha, formatMonto } from './Formatters';
+import logoPdf from '../assets/logo-pdf.jpg';
 
 const NEGOCIO = 'Parqueo Público Puriscal';
 
@@ -20,7 +21,10 @@ export function formatCelda(valor: Celda, tipo: TipoDato): string {
   return String(valor);
 }
 
-/** Las fuentes básicas del PDF no tienen ₡ ni los espacios especiales. */
+/**
+ * Las fuentes básicas del PDF no tienen ₡ ni los espacios especiales. En las
+ * columnas de montos el símbolo se dibuja; dentro de un texto se escribe CRC.
+ */
 function textoPdf(s: string): string {
   return s.replace(/₡\s*/g, 'CRC ').replace(/[\u00a0\u2009\u202f]/g, ' ');
 }
@@ -32,8 +36,20 @@ const esNumero = (tipo: TipoDato) => tipo !== 'texto' && tipo !== 'fecha';
 
 // ─── PDF ─────────────────────────────────────────────────────
 
+/** Sin el logo el PDF sigue sirviendo: un fallo al leerlo no impide exportar. */
+async function cargarLogo(): Promise<Uint8Array | null> {
+  try {
+    const r = await fetch(logoPdf);
+    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function crearPdf(reporte: Reporte): Promise<Blob> {
-  const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  const [{ jsPDF }, { autoTable }, logo] = await Promise.all([
+    import('jspdf'), import('jspdf-autotable'), cargarLogo(),
+  ]);
   const ancho = Math.max(...reporte.tablas.map((t) => t.columnas.length));
   const doc   = new jsPDF({ orientation: ancho > 6 ? 'landscape' : 'portrait', format: 'letter' });
   const M = 14;
@@ -41,19 +57,27 @@ export async function crearPdf(reporte: Reporte): Promise<Blob> {
   const alto      = doc.internal.pageSize.getHeight();
   let y = 16;
 
-  const escribir = (s: string, tamano: number, negrita = false) => {
+  const escribir = (s: string, tamano: number, negrita = false, anchoTexto = anchoUtil) => {
     doc.setFont('helvetica', negrita ? 'bold' : 'normal').setFontSize(tamano);
-    for (const linea of doc.splitTextToSize(textoPdf(s), anchoUtil) as string[]) {
+    for (const linea of doc.splitTextToSize(textoPdf(s), anchoTexto) as string[]) {
       if (y > alto - 18) { doc.addPage(); y = 16; }
       doc.text(linea, M, y);
       y += tamano * 0.5;
     }
   };
+  /** Dos rayas inclinadas sobre la C, a la altura de las mayúsculas. */
+  const dibujarColon = (x: number, base: number) => {
+    const mm = doc.getFontSize() / doc.internal.scaleFactor;
+    doc.setLineWidth(mm * 0.07).setDrawColor(doc.getTextColor());
+    for (const dx of [0.24, 0.42]) doc.line(x + mm * dx, base + mm * 0.08, x + mm * (dx + 0.2), base - mm * 0.8);
+  };
+  const esColon = (s: string) => /^₡[\d\s\u00a0\u202f]+$/.test(s);
   const tabla = (head: string[], body: string[][], tipos: TipoDato[]) => {
     autoTable(doc, {
       startY: y,
       head: [head.map(textoPdf)],
-      body: body.map((f) => f.map(textoPdf)),
+      // Espacio duro: un monto no se parte en dos líneas
+      body: body.map((f) => f.map((s) => (esColon(s) ? 'C' + s.slice(1).replace(/\s/g, '\u00a0') : textoPdf(s)))),
       margin: { left: M, right: M, bottom: 16 },
       styles: { fontSize: 8, cellPadding: 1.8, overflow: 'linebreak' },
       headStyles: { fillColor: [6, 113, 183] },
@@ -61,15 +85,23 @@ export async function crearPdf(reporte: Reporte): Promise<Blob> {
       didParseCell: ({ section, column, cell }) => {
         if (section === 'head' && esNumero(tipos[column.index])) cell.styles.halign = 'right';
       },
+      didDrawCell: ({ section, row, column, cell }) => {
+        if (section !== 'body' || !esColon(body[row.index][column.index])) return;
+        const { x, y: arriba } = cell.getTextPos();
+        dibujarColon(x - doc.getTextWidth(cell.text[0]), arriba + (doc.getFontSize() / doc.internal.scaleFactor) * 0.85);
+      },
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
   };
 
-  escribir(NEGOCIO, 10);
+  const LOGO = 26;
+  if (logo) doc.addImage(logo, 'JPEG', M + anchoUtil - LOGO, 9, LOGO, LOGO);
+  const anchoTitulo = anchoUtil - (logo ? LOGO + 4 : 0);
+  escribir(NEGOCIO, 10, false, anchoTitulo);
   y += 2;
-  escribir(reporte.titulo, 15, true);
-  escribir([...reporte.filtros, generado()].join('  ·  '), 9);
-  y += 2;
+  escribir(reporte.titulo, 15, true, anchoTitulo);
+  escribir([...reporte.filtros, generado()].join('  ·  '), 9, false, anchoTitulo);
+  y = Math.max(y + 2, logo ? 9 + LOGO + 3 : 0);
   tabla(
     ['Resumen', 'Valor', 'Detalle'],
     reporte.resumen.map((r) => [r.titulo, formatCelda(r.valor, r.tipo), r.detalle ?? '']),

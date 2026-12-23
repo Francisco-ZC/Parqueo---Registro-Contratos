@@ -62,5 +62,5 @@
   border-radius: var(--radius-sm);
   font-size: 13px;
 }
-.pago-aviso { background: var(--warn-bg);   border: 1px solid var(--warn-bd);   color: #92400E; }
+.pago-aviso { background: var(--warn-bg);   border: 1px solid var(--warn-bd);   color: var(--warn-dark); }
 .pago-error { background: var(--danger-bg); border: 1px solid var(--danger-bd); color: var(--danger); }

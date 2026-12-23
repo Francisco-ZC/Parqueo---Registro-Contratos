@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { login, signInWithGoogle } from '../services/authService'; // Import signInWithGoogle
+import logo from '../assets/logo.png';
 import '../css/LoginPage.css';
 
 export function LoginPage() {
@@ -43,7 +44,8 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <h1 className="login-title">Gestión de Parqueos</h1>
+        <h1 className="login-marca"><img src={logo} alt="Parqueo Público Puriscal" width={168} height={168} /></h1>
+        <p className="login-sub">Registro de alquileres</p>
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
@@ -84,7 +86,7 @@ export function LoginPage() {
         </form>
 
         <div className="divider">
-          <span>---------------   O   ---------------</span>
+          <span>o</span>
         </div> 
 
         <button

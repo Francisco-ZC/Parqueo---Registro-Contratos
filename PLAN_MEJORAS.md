@@ -117,7 +117,7 @@ Fecha: 22 de diciembre de 2026. Rama revisada: `dev` (c73a5af).
 
 ### Fase 4 — Reportes
 
-> **Estado:** los cinco reportes de prioridad 1 se publicaron el 22 de diciembre de 2026. Los cuatro de prioridad 2 y el gráfico de 12 meses están programados en la rama `fase-4-reportes-2`, sin publicar. Queda pendiente el de ocupación, que necesita la capacidad del parqueo. El logo y el símbolo ₡ en el PDF (hoy dice "CRC") quedan para la fase 5, porque requieren incluir una tipografía. Los pagos anteriores no se estiman: el resumen avisa cuando un mes los tiene.
+> **Estado:** los cinco reportes de prioridad 1 se publicaron el 22 de diciembre de 2026. Los cuatro de prioridad 2 y el gráfico de 12 meses se publicaron el mismo día. Queda pendiente el de ocupación, que necesita la capacidad del parqueo. El símbolo ₡ del PDF se dibuja sobre la "C" (fase 5), sin incluir una tipografía. Los pagos anteriores no se estiman: el resumen avisa cuando un mes los tiene.
 
 **Regla principal: no mezclar dos preguntas distintas.**
 
@@ -197,6 +197,9 @@ Todos los reportes salen en PDF y Excel, **con los mismos filtros y totales que 
 - Se comparó un mes real completo contra los registros del parqueo.
 
 ### Fase 5 — Imagen del parqueo
+
+> **Estado:** colores, logo, nombre, versión para celular y ₡ en el PDF programados en la rama `fase-5-imagen`, sin publicar. El original está en `src/assets/logo-original.jpg`; los demás tamaños son recortes de ese archivo.
+
 1. Paleta desde el logo: azul `#0671B7` (principal), celeste `#2BA8DE` (acentos), un azul oscuro derivado para el menú y fondos blancos. Verde, amarillo y rojo quedan solo para estados. El celeste no debe llevar texto blanco pequeño: contrasta poco.
 2. Pasar todos los colores fijos a `Variables.css`.
 3. Logo y nombre reales en login, menú, pestaña e ícono.

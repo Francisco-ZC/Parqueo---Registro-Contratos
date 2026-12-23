@@ -9,9 +9,11 @@
  * - onNuevoCliente: abre el modal de nuevo cliente
  * - usuario: datos del usuario autenticado
  * - onLogout: cierra la sesión
+ * - abierto / onCerrar: solo en celular, donde el menú se muestra y oculta
  */
 
 import '../css/Sidebar.css';
+import simbolo from '../assets/simbolo.png';
 import type { Usuario } from '../models/Types';
 
 type View = 'dashboard' | 'reportes';
@@ -22,6 +24,8 @@ interface SidebarProps {
   onNuevoCliente: () => void;
   usuario: Usuario;
   onLogout: () => void;
+  abierto: boolean;
+  onCerrar: () => void;
 }
 
 export default function Sidebar({
@@ -30,6 +34,8 @@ export default function Sidebar({
   onNuevoCliente,
   usuario,
   onLogout,
+  abierto,
+  onCerrar,
 }: SidebarProps) {
   // Las iniciales del nombre para el avatar
   const initials = usuario.nombre
@@ -38,15 +44,20 @@ export default function Sidebar({
     .map((n) => n[0]?.toUpperCase() ?? '')
     .join('');
 
+  // En celular, elegir una opción también cierra el menú
+  const ir = (accion: () => void) => () => { onCerrar(); accion(); };
+
   return (
-    <aside className="sidebar">
+    <>
+    {abierto && <div className="sidebar-fondo" onClick={onCerrar} />}
+    <aside id="menu" className={`sidebar ${abierto ? 'abierto' : ''}`}>
       {/* Logo */}
       <div className="sidebar-logo">
         <div className="logo-mark">
-          <div className="logo-icon">🅿</div>
+          <img className="marca" src={simbolo} alt="" width={42} height={42} />
           <div>
-            <div className="logo-text">ParkAdmin</div>
-            <div className="logo-sub">Sistema de parqueos</div>
+            <div className="logo-text">Parqueo Público Puriscal</div>
+            <div className="logo-sub">Registro de alquileres</div>
           </div>
         </div>
       </div>
@@ -57,7 +68,7 @@ export default function Sidebar({
 
         <button
           className={`nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
-          onClick={() => onNavigate('dashboard')}
+          onClick={ir(() => onNavigate('dashboard'))}
         >
           <span className="nav-icon">📊</span>
           Dashboard
@@ -65,7 +76,7 @@ export default function Sidebar({
 
         <button
           className={`nav-item ${activeView === 'reportes' ? 'active' : ''}`}
-          onClick={() => onNavigate('reportes')}
+          onClick={ir(() => onNavigate('reportes'))}
         >
           <span className="nav-icon">📋</span>
           Reportes de pagos
@@ -73,7 +84,7 @@ export default function Sidebar({
 
         <div className="nav-section-label" style={{ marginTop: 8 }}>Acciones</div>
 
-        <button className="nav-item" onClick={onNuevoCliente}>
+        <button className="nav-item" onClick={ir(onNuevoCliente)}>
           <span className="nav-icon">➕</span>
           Nuevo cliente
         </button>
@@ -94,5 +105,6 @@ export default function Sidebar({
         </button>
       </div>
     </aside>
+    </>
   );
 }

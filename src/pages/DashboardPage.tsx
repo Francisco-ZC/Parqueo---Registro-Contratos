@@ -179,7 +179,7 @@ export default function DashboardPage({
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             {archivados.length > 0 && (
               <button className="btn btn-ghost btn-sm" onClick={() => setVerArchivados(!viendoArchivados)}>
                 {viendoArchivados ? 'Ver vigentes' : `Ver archivados (${archivados.length})`}
@@ -203,7 +203,8 @@ export default function DashboardPage({
             </div>
           </div>
         ) : (
-          <table>
+          <div className="tabla-scroll">
+          <table className="tabla-clientes">
             <thead>
               <tr>
                 <th onClick={() => handleSort('nombre')} className={sortCol === 'nombre' ? 'sorted' : ''}>
@@ -243,7 +244,7 @@ export default function DashboardPage({
                         <div
                           style={{
                             width: 32, height: 32, borderRadius: '50%',
-                            background: 'linear-gradient(135deg, var(--blue-mid), var(--sky))',
+                            background: 'var(--blue-mid)',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             fontFamily: 'var(--font-head)', fontSize: 11, fontWeight: 700,
                             color: 'white', flexShrink: 0,
@@ -341,6 +342,7 @@ export default function DashboardPage({
               })}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

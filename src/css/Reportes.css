@@ -54,7 +54,7 @@
 .grafico-columna {
   position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; outline: none;
 }
-.grafico-barra { width: 60%; max-width: 32px; background: #0671B7; border-radius: 4px 4px 0 0; }
+.grafico-barra { width: 60%; max-width: 32px; background: var(--blue-mid); border-radius: 4px 4px 0 0; }
 .grafico-columna:hover .grafico-barra,
 .grafico-columna:focus-visible .grafico-barra { background: var(--blue); }
 .grafico-detalle {
@@ -65,3 +65,18 @@
 .grafico-detalle strong { display: block; font-size: 13px; color: var(--text-1); }
 .grafico-meses { display: flex; margin: 8px 0 0 84px; }
 .grafico-meses span { flex: 1; min-width: 0; text-align: center; font-size: 11px; color: var(--text-3); }
+
+@media (max-width: 640px) {
+  .reporte-pestanas { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 18px; padding: 0 16px 6px; }
+  .reporte-pestanas .filter-chip { flex-shrink: 0; }
+  .reporte-controles label { flex: 1 1 140px; }
+  .reporte-controles .form-input, .reporte-controles .form-select { width: 100%; min-width: 0; }
+  .reporte-exportar { width: 100%; }
+  .reporte-exportar .btn { flex: 1; }
+  .reporte-resumen { grid-template-columns: 1fr 1fr; }
+  .reporte-tarjeta { padding: 12px; }
+  .reporte-tarjeta-valor { font-size: 16px; }
+  .grafico { padding: 16px; }
+  .grafico-area, .grafico-meses { margin-left: 66px; }
+  .grafico-meses span { font-size: 9px; }
+}

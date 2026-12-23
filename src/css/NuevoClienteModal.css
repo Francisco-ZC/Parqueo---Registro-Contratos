@@ -16,7 +16,7 @@
 
 .vehicle-block:focus-within {
   border-color: var(--border2);
-  box-shadow: 0 0 0 3px rgba(37,99,235,0.06);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .vehicle-block-header {
@@ -49,14 +49,14 @@
   border: 1px solid var(--sky-light);
   border-radius: var(--radius-sm);
   font-size: 12px;
-  color: #0369A1;
+  color: var(--blue);
   font-weight: 500;
   line-height: 1.5;
 }
 
 .next-payment-preview strong {
   font-weight: 700;
-  color: #0C4A6E;
+  color: var(--blue);
 }
 
 /* ── Add vehicle button ── */

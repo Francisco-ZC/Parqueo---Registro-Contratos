@@ -5,7 +5,7 @@
  * Fix 3: logout conectado a authService
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { LoginPage } from "./pages/LoginPage";
 
@@ -66,6 +66,7 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
   const [showNuevoCliente, setShowNuevoCliente] = useState(false);
   const [clienteParaPago, setClienteParaPago]   = useState<Cliente | null>(null);
   const [pagoParaAnular, setPagoParaAnular]     = useState<Pago | null>(null);
+  const [menuAbierto, setMenuAbierto]           = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   function addToast(msg: string, type: ToastType = "success") {
@@ -73,6 +74,13 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
     setToasts((t) => [...t, { id, msg, type }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3500);
   }
+
+  useEffect(() => {
+    if (!menuAbierto) return;
+    const cerrar = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuAbierto(false); };
+    window.addEventListener("keydown", cerrar);
+    return () => window.removeEventListener("keydown", cerrar);
+  }, [menuAbierto]);
 
   // ─── HANDLERS ─────────────────────────────────────────────────
 
@@ -172,11 +180,19 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
         onNuevoCliente={() => setShowNuevoCliente(true)}
         usuario={usuario}
         onLogout={handleLogout}
+        abierto={menuAbierto}
+        onCerrar={() => setMenuAbierto(false)}
       />
 
       <main className="main-content">
         <header className="topbar">
-          <div>
+          <button
+            className="menu-btn" aria-label="Abrir menú" aria-controls="menu" aria-expanded={menuAbierto}
+            onClick={() => setMenuAbierto(true)}
+          >
+            ☰
+          </button>
+          <div className="topbar-textos">
             <div className="topbar-title">{title}</div>
             {sub && <div className="topbar-sub">{sub}</div>}
           </div>

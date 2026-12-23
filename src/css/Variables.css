@@ -1,5 +1,5 @@
 /* ============================================================
-   VARIABLES GLOBALES — ParkAdmin Design System
+   VARIABLES GLOBALES — Parqueo Público Puriscal
    Importar este archivo UNA sola vez en main.tsx o App.css
    ============================================================ */
 
@@ -13,42 +13,56 @@
 
 :root {
   /* ── Paleta principal ── */
-  --navy:        #0A1628;
-  --blue:        #1E3A8A;
-  --blue-mid:    #2563EB;
-  --blue-light:  #3B82F6;
-  --sky:         #38BDF8;
-  --sky-light:   #BAE6FD;
-  --sky-pale:    #E0F2FE;
+  --navy:        #063B60;  /* derivado del azul del logo, para el menú */
+  --blue:        #07527F;
+  --blue-mid:    #0671B7;  /* azul del logo */
+  --blue-light:  #2BA8DE;
+  --sky:         #2BA8DE;  /* celeste del logo: nunca con texto blanco encima */
+  --sky-light:   #BDE3F5;
+  --sky-pale:    #E8F5FC;
   --white:       #FFFFFF;
 
   /* ── Superficies ── */
-  --surface:     #F8FAFF;
-  --surface2:    #EEF4FF;
-  --border:      #DBEAFE;
-  --border2:     #BFDBFE;
+  --surface:     #F7FBFD;
+  --surface2:    #EDF6FB;
+  --border:      #D5E8F3;
+  --border2:     #B3D7EA;
 
   /* ── Texto ── */
-  --text-1:      #0A1628;
+  --text-1:      #0B2536;
   --text-2:      #334155;
   --text-3:      #64748B;
   --text-4:      #94A3B8;
 
   /* ── Semánticos ── */
-  --success:     #059669;
+  --success:     #047857;
   --success-bg:  #ECFDF5;
   --success-bd:  #A7F3D0;
-  --warn:        #D97706;
+  --warn:        #B45309;
   --warn-bg:     #FFFBEB;
   --warn-bd:     #FDE68A;
   --danger:      #DC2626;
   --danger-bg:   #FEF2F2;
   --danger-bd:   #FECACA;
+  --success-hover: #D1FAE5;
+  --success-dark:  #065F46;
+  --warn-hover:    #FEF3C7;
+  --warn-dark:     #92400E;
+  --danger-hover:  #FEE2E2;
+  --danger-dark:   #7F1D1D;
+  --gray-bg:       #F1F5F9;
+  --violet:        #7C3AED;
+  --violet-bg:     #F3E8FF;
+
+  /* ── Transparencias de marca ── */
+  --focus-ring:  rgba(6,113,183,0.15);
+  --blue-shadow: rgba(6,113,183,0.35);
+  --overlay:     rgba(6,40,64,0.55);
 
   /* ── Sombras ── */
-  --shadow-sm:   0 1px 3px rgba(10,22,40,0.08), 0 1px 2px rgba(10,22,40,0.04);
-  --shadow-md:   0 4px 16px rgba(10,22,40,0.10), 0 2px 6px rgba(10,22,40,0.06);
-  --shadow-lg:   0 12px 40px rgba(10,22,40,0.14), 0 4px 12px rgba(10,22,40,0.08);
+  --shadow-sm:   0 1px 3px rgba(6,40,64,0.08), 0 1px 2px rgba(6,40,64,0.04);
+  --shadow-md:   0 4px 16px rgba(6,40,64,0.10), 0 2px 6px rgba(6,40,64,0.06);
+  --shadow-lg:   0 12px 40px rgba(6,40,64,0.14), 0 4px 12px rgba(6,40,64,0.08);
 
   /* ── Radios ── */
   --radius-sm:   8px;

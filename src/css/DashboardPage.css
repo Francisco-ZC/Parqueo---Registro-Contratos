@@ -31,8 +31,8 @@
   background: linear-gradient(90deg, var(--blue-mid), var(--sky));
 }
 
-.stat-card.warn::before  { background: linear-gradient(90deg, var(--warn), #F59E0B); }
-.stat-card.danger::before { background: linear-gradient(90deg, var(--danger), #EF4444); }
+.stat-card.warn::before  { background: linear-gradient(90deg, var(--warn), var(--warn)); }
+.stat-card.danger::before { background: linear-gradient(90deg, var(--danger), var(--danger)); }
 
 .stat-card:hover {
   box-shadow: var(--shadow-md);
@@ -120,6 +120,36 @@
 }
 
 .confirm-pay-btn:hover {
-  background: #D1FAE5;
-  box-shadow: 0 2px 8px rgba(5,150,105,0.2);
+  background: var(--success-hover);
+  box-shadow: 0 2px 8px rgba(4,120,87,0.2);
+}
+
+@media (max-width: 900px) {
+  .stat-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+}
+
+@media (max-width: 640px) {
+  .stat-card { padding: 14px; }
+  .stat-icon { display: none; }
+  .stat-value.money { font-size: 18px; }
+}
+
+.tabla-scroll { overflow-x: auto; }
+
+/* Donde la tabla no cabe, cada cliente es una tarjeta: así el botón de pago siempre se ve */
+@media (max-width: 1340px) {
+  .tabla-clientes, .tabla-clientes tbody { display: block; }
+  .tabla-clientes thead { display: none; }
+  .tabla-clientes tr {
+    display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center;
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+  }
+  .tabla-clientes td { display: block; padding: 0; border: none; }
+  .tabla-clientes td:nth-child(3) { display: none; } /* el periodo ya se ve en el detalle */
+  .tabla-clientes td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .tabla-clientes td:nth-child(6) { grid-column: 2; grid-row: 1; }
+  .tabla-clientes td:nth-child(5) { text-align: right; }
+  .tabla-clientes td:nth-child(7) { grid-column: 1 / -1; }
+  .tabla-clientes td:nth-child(7):empty { display: none; }
+  .tabla-clientes .confirm-pay-btn { width: 100%; justify-content: center; min-height: 40px; }
 }

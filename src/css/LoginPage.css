@@ -1,67 +1,28 @@
 .login-page {
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background-color: #f4f4f4;
+  min-height: 100vh; padding: 20px;
+  display: flex; justify-content: center; align-items: center;
+  background: linear-gradient(160deg, var(--navy), var(--blue-mid));
 }
-
 .login-card {
-  width: 100%;
-  max-width: 400px;
-  background-color: #ffffff;
-  padding: 32px;
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  width: 100%; max-width: 400px; padding: 32px;
+  background: var(--white); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
 }
+.login-marca { display: flex; justify-content: center; margin-bottom: 14px; }
+.login-sub   { margin: 4px 0 24px; text-align: center; font-size: 13px; color: var(--text-3); }
+.login-card .form-group { margin-bottom: 16px; }
+.login-card .form-input { padding: 12px; }
 
-.login-title {
-  margin-bottom: 24px;
-  text-align: center;
-}
-
-.form-group {
-  margin-bottom: 16px;
-}
-
-.form-label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: 500;
-}
-
-.form-input {
-  width: 100%;
-  padding: 12px;
-  border-radius: 8px;
-  border: 1px solid #cccccc;
-  box-sizing: border-box;
-}
-
-.form-error {
-  margin-bottom: 16px;
-  color: #d32f2f;
-  font-size: 14px;
-}
+.form-error { margin-bottom: 16px; color: var(--danger); font-size: 14px; }
 
 .login-button, .google-login-button {
-  width: 100%;
-  padding: 12px;
-  border: none;
-  border-radius: 8px;
-  background-color: #1976d2;
-  color: #ffffff;
-  font-weight: 600;
-  cursor: pointer;
+  width: 100%; padding: 12px; cursor: pointer; font-family: var(--font-head); font-weight: 600;
+  color: var(--white); background: var(--blue-mid);
+  border: 1.5px solid var(--blue-mid); border-radius: var(--radius-sm);
 }
+.google-login-button { color: var(--blue-mid); background: var(--white); }
+.login-button:hover { background: var(--blue); }
+.google-login-button:hover { background: var(--sky-pale); }
+.login-button--loading, .google-login-button--loading { cursor: not-allowed; opacity: 0.6; }
 
-.login-button--loading, .google-login-button--loading {
-  cursor: not-allowed;
-}
-
-.divider {
-  display: flex;
-  font-weight: 500;
-  justify-content: center;
-  margin: 12px 0;
-}
+.divider { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border2); }
