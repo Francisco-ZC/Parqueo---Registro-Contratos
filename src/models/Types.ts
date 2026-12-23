@@ -62,6 +62,20 @@ export interface Pago {
   motivoAnulacion?: string;
 }
 
+/** Un registro del historial de cambios (colección /cambio) */
+export interface Cambio {
+  id: string;
+  entidad: 'alquiler' | 'cliente';
+  entidadId: string;
+  clienteId: string;
+  accion: 'editar' | 'suspender' | 'reactivar' | 'eliminar' | 'archivar' | 'restaurar';
+  antes: Record<string, unknown>;
+  despues: Record<string, unknown>;
+  usuario: string;
+  fecha: string;            // ISO date string
+  hora: string;             // 'HH:MM'
+}
+
 export type MedioPago = 'efectivo' | 'sinpe' | 'transferencia' | 'otro';
 
 /** Un vehículo dentro de una confirmación de pago */

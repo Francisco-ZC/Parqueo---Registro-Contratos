@@ -32,16 +32,17 @@ export interface Reporte {
   archivo: string; // sin extensión
   filtros: string[];
   resumen: { titulo: string; valor: number; tipo: TipoDato; detalle?: string }[];
+  grafico?: { titulo: string; puntos: { etiqueta: string; valor: number }[] }; // solo en pantalla
   tablas: Tabla[];
   notas: string[];
 }
 
-const texto  = (titulo: string) => ({ titulo, tipo: 'texto'  as const });
-const fecha  = (titulo: string) => ({ titulo, tipo: 'fecha'  as const });
-const monto  = (titulo: string) => ({ titulo, tipo: 'monto'  as const });
-const numero = (titulo: string) => ({ titulo, tipo: 'numero' as const });
+export const texto  = (titulo: string) => ({ titulo, tipo: 'texto'  as const });
+export const fecha  = (titulo: string) => ({ titulo, tipo: 'fecha'  as const });
+export const monto  = (titulo: string) => ({ titulo, tipo: 'monto'  as const });
+export const numero = (titulo: string) => ({ titulo, tipo: 'numero' as const });
 
-const cantidad = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+export const cantidad = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 const sumar = (cobros: { monto: number }[]) => cobros.reduce((s, c) => s + c.monto, 0);
 
 function sumarDias(iso: string, dias: number): string {
@@ -285,9 +286,9 @@ export function filtrarPagos(pagos: Pago[], { desde, hasta, texto: buscado, medi
     .sort((a, b) => b.fechaPago.localeCompare(a.fechaPago));
 }
 
-const medioDe = (p: Pago) => (p.medioPago ? labelMedioPago(p.medioPago) : 'No registrado');
+export const medioDe = (p: Pago) => (p.medioPago ? labelMedioPago(p.medioPago) : 'No registrado');
 
-function textoRango(desde: string, hasta: string): string {
+export function textoRango(desde: string, hasta: string): string {
   if (desde && hasta) return `Del ${formatFecha(desde)} al ${formatFecha(hasta)}`;
   if (desde) return `Desde el ${formatFecha(desde)}`;
   if (hasta) return `Hasta el ${formatFecha(hasta)}`;

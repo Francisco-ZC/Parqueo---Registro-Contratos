@@ -1,13 +1,14 @@
 /**
  * PÁGINA: ReportesPage
  * ====================
- * Cinco reportes con sus filtros. Los datos salen de utils/Reportes y se
+ * Nueve reportes con sus filtros. Los datos salen de utils/Reportes y se
  * muestran y exportan con ReporteVista, siempre con los mismos totales.
  */
 
 import { useState } from 'react';
 import '../css/Components.css';
 import '../css/Reportes.css';
+import ReporteCambios from '../components/ReporteCambios';
 import ReporteVista from '../components/ReporteVista';
 import TablaPagos from '../components/TablaPagos';
 import { fechaISO, todayISO } from '../utils/DateUtils';
@@ -15,6 +16,7 @@ import {
   ESTADOS_MES, estadoDeCuenta, filtrarPagos, reporteAtrasados, reporteHistorial, reporteProximos, resumenDelMes,
   type EstadoMes, type FiltroPagos,
 } from '../utils/Reportes';
+import { aniosConPagos, cierreDeCaja, contratosVigentes, ingresosHistoricos } from '../utils/ReportesGestion';
 import type { Cliente, Pago } from '../models/Types';
 
 interface ReportesPageProps {
@@ -30,6 +32,10 @@ const PESTANAS = {
   proximos:  'Próximos cobros',
   historial: 'Historial de pagos',
   cuenta:    'Estado de cuenta',
+  caja:      'Cierre de caja',
+  contratos: 'Contratos',
+  ingresos:  'Ingresos',
+  cambios:   'Anulaciones y cambios',
 };
 type Pestana = keyof typeof PESTANAS;
 
@@ -49,6 +55,10 @@ export default function ReportesPage({ clientes, pagos, onBack, onAnularPago }: 
   const [filtro, setFiltro]   = useState<FiltroPagos>({ desde: '', hasta: '', texto: '', medio: '' });
   const [clienteId, setClienteId] = useState('');
   const [rango, setRango]     = useState({ desde: hoy.slice(0, 5) + '01-01', hasta: hoy });
+
+  const [caja, setCaja]       = useState({ desde: hoy, hasta: hoy });
+  const [anio, setAnio]       = useState<number | null>(null);
+  const [control, setControl] = useState({ desde: hoy.slice(0, 8) + '01', hasta: hoy });
 
   const cambiarFiltro = (cambio: Partial<FiltroPagos>) => setFiltro((f) => ({ ...f, ...cambio }));
   const cliente  = clientes.find((c) => c.id === clienteId);
@@ -196,6 +206,57 @@ export default function ReportesPage({ clientes, pagos, onBack, onAnularPago }: 
             : <div className="table-card"><div className="empty-state"><div className="empty-sub">Elegí un cliente para ver su estado de cuenta.</div></div></div>}
         </>
       )}
+
+      {pestana === 'caja' && (
+        <>
+          <RangoFechas rango={caja} onCambio={setCaja} />
+          <ReporteVista reporte={cierreDeCaja(pagos, caja.desde, caja.hasta)} />
+        </>
+      )}
+
+      {pestana === 'contratos' && <ReporteVista reporte={contratosVigentes(clientes, hoy)} />}
+
+      {pestana === 'ingresos' && (
+        <>
+          <div className="reporte-controles">
+            <div className="filter-bar">
+              {[null, ...aniosConPagos(pagos)].map((a) => (
+                <button key={a ?? 'ultimos'} className={`filter-chip ${anio === a ? 'active' : ''}`} onClick={() => setAnio(a)}>
+                  {a ?? 'Últimos 12 meses'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ReporteVista reporte={ingresosHistoricos(clientes, pagos, anio, hoy)} />
+        </>
+      )}
+
+      {pestana === 'cambios' && (
+        <>
+          <RangoFechas rango={control} onCambio={setControl} />
+          <ReporteCambios clientes={clientes} pagos={pagos} {...control} />
+        </>
+      )}
     </>
+  );
+}
+
+interface Rango { desde: string; hasta: string }
+
+/** Dos fechas obligatorias: si se borra una, se conserva la anterior. */
+function RangoFechas({ rango, onCambio }: { rango: Rango; onCambio: (r: Rango) => void }) {
+  return (
+    <div className="reporte-controles">
+      <label>
+        Desde
+        <input type="date" className="form-input" value={rango.desde} max={rango.hasta}
+          onChange={(e) => e.target.value && onCambio({ ...rango, desde: e.target.value })} />
+      </label>
+      <label>
+        Hasta
+        <input type="date" className="form-input" value={rango.hasta} min={rango.desde}
+          onChange={(e) => e.target.value && onCambio({ ...rango, hasta: e.target.value })} />
+      </label>
+    </div>
   );
 }

@@ -117,7 +117,7 @@ Fecha: 22 de diciembre de 2026. Rama revisada: `dev` (c73a5af).
 
 ### Fase 4 — Reportes
 
-> **Estado:** los cinco reportes de prioridad 1 están programados en la rama `fase-4-reportes`, sin publicar. Quedan para la segunda entrega los de prioridad 2 y el gráfico de 12 meses. El logo y el símbolo ₡ en el PDF (hoy dice "CRC") quedan para la fase 5, porque requieren incluir una tipografía. Los pagos anteriores no se estiman: el resumen avisa cuando un mes los tiene.
+> **Estado:** los cinco reportes de prioridad 1 se publicaron el 22 de diciembre de 2026. Los cuatro de prioridad 2 y el gráfico de 12 meses están programados en la rama `fase-4-reportes-2`, sin publicar. Queda pendiente el de ocupación, que necesita la capacidad del parqueo. El logo y el símbolo ₡ en el PDF (hoy dice "CRC") quedan para la fase 5, porque requieren incluir una tipografía. Los pagos anteriores no se estiman: el resumen avisa cuando un mes los tiene.
 
 **Regla principal: no mezclar dos preguntas distintas.**
 

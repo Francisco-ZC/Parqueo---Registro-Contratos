@@ -8,6 +8,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import '../css/Reportes.css';
 import type { Reporte } from '../utils/Reportes';
+import GraficoBarras from './GraficoBarras';
 import { descargarReporte, formatCelda } from '../utils/ExportarReporte';
 
 interface ReporteVistaProps {
@@ -62,6 +63,8 @@ export default function ReporteVista({ reporte, children }: ReporteVistaProps) {
           </div>
         ))}
       </div>
+
+      {reporte.grafico && <GraficoBarras {...reporte.grafico} />}
 
       {children ?? reporte.tablas.map((t) => (
         <div className="table-card reporte-tabla" key={t.titulo}>

@@ -8,11 +8,14 @@
  * COLECCIÓN: /cambio/{autoId}
  */
 
-import { collection, doc, serverTimestamp, type Transaction } from 'firebase/firestore';
+import {
+  collection, doc, getDocs, orderBy, query, serverTimestamp, type Timestamp, type Transaction,
+} from 'firebase/firestore';
 import { db } from './firebase';
+import { fechaISO } from '../utils/DateUtils';
+import type { Cambio } from '../models/Types';
 
-export type AccionCambio =
-  | 'editar' | 'suspender' | 'reactivar' | 'eliminar' | 'archivar' | 'restaurar';
+export type AccionCambio = Cambio['accion'];
 
 export interface CambioInput {
   entidad: 'alquiler' | 'cliente';
@@ -26,4 +29,19 @@ export interface CambioInput {
 
 export function registrarCambioEnTx(tx: Transaction, cambio: CambioInput): void {
   tx.set(doc(collection(db, 'cambio')), { ...cambio, fecha: serverTimestamp() });
+}
+
+/** Todo el historial, del más reciente al más antiguo. */
+export async function obtenerCambios(): Promise<Cambio[]> {
+  const snapshot = await getDocs(query(collection(db, 'cambio'), orderBy('fecha', 'desc')));
+  return snapshot.docs.map((d) => {
+    const { fecha, ...datos } = d.data() as CambioInput & { fecha: Timestamp };
+    const cuando = fecha.toDate();
+    return {
+      id: d.id,
+      ...datos,
+      fecha: fechaISO(cuando),
+      hora: `${String(cuando.getHours()).padStart(2, '0')}:${String(cuando.getMinutes()).padStart(2, '0')}`,
+    };
+  });
 }
