@@ -12,7 +12,7 @@ import { db } from '../src/services/firebase';
 import { onAuthChange, signInWithGoogle } from '../src/services/authService';
 import { fechaISO } from '../src/utils/DateUtils';
 
-const COLECCIONES = ['cliente', 'alquiler', 'pago'];
+const COLECCIONES = ['cliente', 'alquiler', 'pago', 'cambio'];
 
 const boton  = document.querySelector<HTMLButtonElement>('#accion')!;
 const estado = document.querySelector<HTMLDivElement>('#estado')!;
@@ -70,7 +70,7 @@ async function generar() {
 
   mostrar(
     `Respaldo generado: ${archivo}\n` +
-    `${totales.cliente} clientes, ${totales.alquiler} alquileres y ${totales.pago} pagos.\n` +
+    `${totales.cliente} clientes, ${totales.alquiler} alquileres, ${totales.pago} pagos y ${totales.cambio} cambios.\n` +
     'Confirmá que el archivo esté en tu carpeta de descargas. Tiene datos personales: guardalo en un lugar privado.'
   );
 }

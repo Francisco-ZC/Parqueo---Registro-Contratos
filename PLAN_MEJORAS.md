@@ -104,7 +104,7 @@ Fecha: 22 de diciembre de 2026. Rama revisada: `dev` (c73a5af).
 
 ### Fase 3 — Editar y eliminar (M1, M4, M7, M9)
 
-> **Estado:** programada en la rama `fase-3-editar-anular`, sin publicar. Quedan para después las tarifas editables (4) y el tipo "grupo" (8). El historial de cambios (7) se guarda en la colección `cambio` y se mostrará en los reportes de la fase 4. **Las reglas de `firestore.rules` deben publicarse antes que la app**: sin ellas, anular, editar y suspender son rechazados.
+> **Estado:** programada en la rama `fase-3-editar-anular` y publicada el 22 de diciembre de 2026. Quedan para después las tarifas editables (4) y el tipo "grupo" (8). El historial de cambios (7) se guarda en la colección `cambio` y se mostrará en los reportes de la fase 4. **Las reglas de `firestore.rules` deben publicarse antes que la app**: sin ellas, anular, editar y suspender son rechazados.
 
 1. Cliente: archivar, y eliminar solo si no tiene pagos.
 2. Alquiler: corregir placa y próxima fecha de pago.
@@ -116,6 +116,8 @@ Fecha: 22 de diciembre de 2026. Rama revisada: `dev` (c73a5af).
 8. Tipo de alquiler "grupo", con nombre y cantidad de vehículos.
 
 ### Fase 4 — Reportes
+
+> **Estado:** los cinco reportes de prioridad 1 están programados en la rama `fase-4-reportes`, sin publicar. Quedan para la segunda entrega los de prioridad 2 y el gráfico de 12 meses. El logo y el símbolo ₡ en el PDF (hoy dice "CRC") quedan para la fase 5, porque requieren incluir una tipografía. Los pagos anteriores no se estiman: el resumen avisa cuando un mes los tiene.
 
 **Regla principal: no mezclar dos preguntas distintas.**
 

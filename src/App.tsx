@@ -158,7 +158,7 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
   const viewConfig: Record<ActiveView, { title: string; sub: string }> = {
     dashboard: { title: "Dashboard",          sub: "Resumen general del parqueo" },
     detalle:   { title: "Detalle de cliente", sub: selectedCliente?.nombre ?? "" },
-    reportes:  { title: "Reportes de pagos",  sub: "Historial completo de cobros" },
+    reportes:  { title: "Reportes de pagos",  sub: "Resumen, atrasos, próximos cobros e historial" },
   };
   const { title, sub } = viewConfig[activeView];
   // Solo la primera carga oculta la pantalla: al recargar se conserva la búsqueda
@@ -247,6 +247,7 @@ function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
 
               {activeView === "reportes" && !pagosError && (
                 <ReportesPage
+                  clientes={clientes}
                   pagos={pagos}
                   onAnularPago={setPagoParaAnular}
                   onBack={() => setActiveView("dashboard")}
