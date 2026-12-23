@@ -12,46 +12,52 @@ import { ConfirmDialog, StatusBadge, PeriodoBadge } from '../components/Uicompon
 import EditarClienteModal   from '../components/EditarClienteModal';
 import AgregarAlquilerModal from '../components/AgregarAlquilerModal';
 import EditarAlquilerModal  from '../components/EditarAlquilerModal';
+import ReactivarAlquilerModal from '../components/ReactivarAlquilerModal';
 import {
-  formatMonto, formatFecha, getInitials, labelVehiculo, labelContrato,
+  formatMonto, formatFecha, getInitials, labelPeriodo, labelVehiculo, labelContrato,
 } from '../utils/Formatters';
-//import { daysUntil } from '../utils/DateUtils';
-import { cambiarEstadoAlquiler } from '../services/alquilerService';
-import type { Cliente, Alquiler, ToastType } from '../models/Types';
+import { alquileresActivos, montosPorPeriodo, ultimoPago } from '../utils/Calculos';
+import { suspenderAlquiler } from '../services/alquilerService';
+import { mensajeDeError } from '../services/errores';
+import type { Cliente, Alquiler, Pago, ToastType } from '../models/Types';
 
 interface ClienteDetailPageProps {
   cliente: Cliente;
+  pagos: Pago[] | null; // null si no se pudieron cargar
   onBack: () => void;
   onDatosActualizados: () => Promise<void>;
   addToast: (msg: string, type?: ToastType) => void;
 }
 
+function textoUltimoPago(pagos: Pago[] | null, alquiler: Alquiler): string {
+  if (!pagos) return 'No disponible';
+  const fecha = ultimoPago(pagos, alquiler);
+  return fecha ? formatFecha(fecha) : 'Sin pagos';
+}
+
 export default function ClienteDetailPage({
-  cliente, onBack, onDatosActualizados, addToast,
+  cliente, pagos, onBack, onDatosActualizados, addToast,
 }: ClienteDetailPageProps) {
-  const [alquilerEnAccion, setAlquilerEnAccion]   = useState<Alquiler | null>(null); // suspender/reactivar
+  const [alquilerASuspender, setAlquilerASuspender] = useState<Alquiler | null>(null);
+  const [alquilerAReactivar, setAlquilerAReactivar] = useState<Alquiler | null>(null);
   const [alquilerAEditar, setAlquilerAEditar]     = useState<Alquiler | null>(null); // editar/eliminar
   const [showEditarCliente, setShowEditarCliente] = useState(false);
   const [showAgregar, setShowAgregar]             = useState(false);
 
   const initials   = getInitials(cliente.nombre);
-  const activos    = cliente.alquileres.filter(a => a.estado === 'activo');
-  const montoTotal = activos.reduce((s, a) => s + a.monto, 0);
+  const montos     = montosPorPeriodo(alquileresActivos(cliente));
 
-  async function doToggleEstado() {
-    if (!alquilerEnAccion) return;
-    const nuevoEstado = alquilerEnAccion.estado === 'activo' ? 'suspendido' : 'activo';
+  async function doSuspender() {
+    if (!alquilerASuspender) return;
+    const { placa } = alquilerASuspender;
+    setAlquilerASuspender(null);
     try {
-      await cambiarEstadoAlquiler(alquilerEnAccion.placa, nuevoEstado);
+      await suspenderAlquiler(placa);
       await onDatosActualizados();
-      addToast(
-        `Alquiler ${alquilerEnAccion.placa} ${nuevoEstado === 'suspendido' ? 'suspendido' : 'reactivado'}.`,
-        'success'
-      );
-    } catch {
-      addToast('Error al cambiar el estado del alquiler.', 'error');
-    } finally {
-      setAlquilerEnAccion(null);
+      addToast(`Alquiler ${placa} suspendido.`, 'success');
+    } catch (err) {
+      console.error('Error suspendiendo alquiler:', err);
+      addToast(mensajeDeError(err, 'No se pudo suspender el alquiler.'), 'error');
     }
   }
 
@@ -71,9 +77,11 @@ export default function ClienteDetailPage({
           </div>
           <div className="detail-header-badges">
             <span className="detail-header-badge">{cliente.alquileres.length} alquiler(es)</span>
-            {montoTotal > 0 && (
-              <span className="detail-header-badge">{formatMonto(montoTotal)} / periodo</span>
-            )}
+            {montos.map(({ periodo, monto }) => (
+              <span className="detail-header-badge" key={periodo}>
+                {labelPeriodo(periodo)}: {formatMonto(monto)}
+              </span>
+            ))}
           </div>
         </div>
         <div className="detail-header-actions">
@@ -133,7 +141,6 @@ export default function ClienteDetailPage({
           ) : (
             <div className="rental-cards-list">
               {cliente.alquileres.map(alq => {
-                //const dias      = daysUntil(alq.proximoPago);
                 const suspendido = alq.estado === 'suspendido';
 
                 return (
@@ -154,7 +161,7 @@ export default function ClienteDetailPage({
                         </button>
                         <button
                           className={`btn btn-xs ${suspendido ? 'btn-success-soft' : 'btn-danger-soft'}`}
-                          onClick={() => setAlquilerEnAccion(alq)}
+                          onClick={() => (suspendido ? setAlquilerAReactivar(alq) : setAlquilerASuspender(alq))}
                         >
                           {suspendido ? '▶ Reactivar' : '⏸ Suspender'}
                         </button>
@@ -176,11 +183,11 @@ export default function ClienteDetailPage({
                       </div>
                       <div>
                         <div className="rental-field-label">Próximo pago</div>
-                        <div className="rental-field-value">{formatFecha(alq.proximoPago)}</div>
+                        <div className="rental-field-value">{suspendido ? '—' : formatFecha(alq.proximoPago)}</div>
                       </div>
                       <div>
                         <div className="rental-field-label">Último pago</div>
-                        <div className="rental-field-value">{formatFecha(alq.ultimaFechaPago)}</div>
+                        <div className="rental-field-value">{textoUltimoPago(pagos, alq)}</div>
                       </div>
                       <div>
                         <div className="rental-field-label">Estado</div>
@@ -241,21 +248,28 @@ export default function ClienteDetailPage({
         }}
       />
 
-      {/* Suspender / reactivar */}
       <ConfirmDialog
-        open={!!alquilerEnAccion}
-        icon={alquilerEnAccion?.estado === 'activo' ? '⏸' : '▶'}
-        title={alquilerEnAccion?.estado === 'activo' ? '¿Suspender alquiler?' : '¿Reactivar alquiler?'}
-        msg={
-          alquilerEnAccion?.estado === 'activo'
-            ? <>El alquiler de la placa <strong>{alquilerEnAccion?.placa}</strong> quedará suspendido y no sumará al cobro.</>
-            : <>El alquiler de la placa <strong>{alquilerEnAccion?.placa}</strong> volverá a estar activo.</>
-        }
-        acceptLabel={alquilerEnAccion?.estado === 'activo' ? 'Sí, suspender' : 'Sí, reactivar'}
-        danger={alquilerEnAccion?.estado === 'activo'}
-        onAccept={doToggleEstado}
-        onCancel={() => setAlquilerEnAccion(null)}
+        open={!!alquilerASuspender}
+        icon="⏸"
+        title="¿Suspender alquiler?"
+        msg={<>El alquiler de la placa <strong>{alquilerASuspender?.placa}</strong> quedará suspendido y no sumará al cobro.</>}
+        acceptLabel="Sí, suspender"
+        danger
+        onAccept={doSuspender}
+        onCancel={() => setAlquilerASuspender(null)}
       />
+
+      {alquilerAReactivar && (
+        <ReactivarAlquilerModal
+          alquiler={alquilerAReactivar}
+          onClose={() => setAlquilerAReactivar(null)}
+          onReactivado={async () => {
+            setAlquilerAReactivar(null);
+            await onDatosActualizados();
+            addToast(`Alquiler ${alquilerAReactivar.placa} reactivado.`, 'success');
+          }}
+        />
+      )}
     </>
   );
 }

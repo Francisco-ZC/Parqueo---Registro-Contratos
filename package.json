@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "node pruebas/correr.mjs",
     "preview": "vite preview",
     "respaldo": "vite --host localhost --open /herramientas/respaldo.html"
   },

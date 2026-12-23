@@ -75,7 +75,7 @@ Fecha: 22 de diciembre de 2026. Rama revisada: `dev` (c73a5af).
 
 ### Fase 1 — Pagos seguros (C1–C4, M8, M10)
 
-> **Estado:** programada en la rama `fase-1-pagos-seguros`, sin publicar. Incluye también, adelantados de la fase 2 porque el pago los usa, las reglas de quincena y fin de mes, las fechas en hora local (A1–A4) y la tarifa semanal de moto; y de la fase 3, los errores al crear clientes (M1). Las reglas de acceso están en `firestore.rules`.
+> **Estado:** programada en la rama `fase-1-pagos-seguros` y publicada el 22 de diciembre de 2026. Incluye también, adelantados de la fase 2 porque el pago los usa, las reglas de quincena y fin de mes, las fechas en hora local (A1–A4) y la tarifa semanal de moto; y de la fase 3, los errores al crear clientes (M1). Las reglas de acceso están en `firestore.rules`.
 
 1. Una sola transacción que compruebe que `proximoPago` sigue siendo el que se vio en pantalla, cree el pago y adelante la fecha. Un segundo intento se rechaza. Firestore repite la transacción si otro usuario cambió el alquiler, así que la comprobación debe ir dentro de ella [3].
 2. Bloquear botones y cierre del modal mientras guarda.
@@ -90,6 +90,9 @@ Fecha: 22 de diciembre de 2026. Rama revisada: `dev` (c73a5af).
 **Listo cuando:** doble clic y dos pestañas simultáneas generan un solo pago, y una placa repetida no modifica nada.
 
 ### Fase 2 — Un solo cálculo (A1–A11)
+
+> **Estado:** programada en la rama `fase-2-calculos`, sin publicar. Los cálculos están en `src/utils/Calculos.ts` y las pruebas se corren con `npm test`. Incluye también la carga de datos después de iniciar sesión (M2) y el aviso cuando fallan los pagos (M3).
+
 1. Módulo único para fechas, estados, totales y tarifas, usado por todas las pantallas.
 2. Pruebas automáticas: fin de mes, febrero, quincenas, pagos de noche.
 3. Aplicar las reglas de la sección 4: quincena el 15 y fin de mes; mensual del 28 en adelante, siempre fin de mes. Al reactivar, pedir la nueva fecha.

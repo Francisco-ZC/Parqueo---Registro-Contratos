@@ -14,6 +14,7 @@ export type TipoVehiculo  = 'pesado' | 'liviano' | 'moto';
 export type TipoContrato  = 'diurno' | 'nocturno' | 'ambos';
 export type PeriodoCobro  = 'semanal' | 'quincenal' | 'mensual' ; //| 'cuatrimestral';
 export type EstadoAlquiler = 'activo' | 'suspendido';
+export type EstadoCobro = 'vencido' | 'hoy' | 'por-vencer' | 'al-dia';
 
 export interface Alquiler {
   placa: string;
@@ -23,7 +24,6 @@ export interface Alquiler {
   periodo: PeriodoCobro;
   monto: number;
   proximoPago: string;      // ISO date string 'YYYY-MM-DD' (en UI)
-  ultimaFechaPago: string;  // ISO date string 'YYYY-MM-DD' (en UI)
   estado: EstadoAlquiler;
 }
 
@@ -34,7 +34,7 @@ export interface Cliente {
   cedula?: string | null;
   telefono?: string | null;
   correo?: string | null;
-  createdAt: string;        // ISO date string
+  createdAt: string | null; // ISO date string, null si no se conoce
   alquileres: Alquiler[];   // cargados junto al cliente en la UI
 }
 
@@ -107,9 +107,7 @@ export interface ToastItem {
 
 /** Cliente enriquecido con campos calculados para el dashboard */
 export interface ClienteRow extends Cliente {
-  montoTotal: number;
-  proximoPagoMin: string;   // la fecha más próxima entre sus alquileres activos
-  diasRestantes: number;
-  periodoDisplay: PeriodoCobro;
-  rowStatus: 'ok' | 'warn' | 'danger';
+  urgente: Alquiler | null;         // el activo más urgente; null si no tiene activos
+  estadoCobro: EstadoCobro | null;  // el de `urgente`
+  montos: { periodo: PeriodoCobro; monto: number }[];
 }

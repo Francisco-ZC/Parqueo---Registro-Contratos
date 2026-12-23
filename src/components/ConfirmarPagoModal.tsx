@@ -21,7 +21,8 @@ import '../css/Components.css';
 import '../css/ConfirmarPagoModal.css';
 import type { Alquiler, Cliente, MedioPago, PagoSolicitud } from '../models/Types';
 import { formatMonto, formatFecha, labelMedioPago, labelVehiculo } from '../utils/Formatters';
-import { calcularVencimientos, contarPeriodosVencidos, daysUntil } from '../utils/DateUtils';
+import { calcularVencimientos, daysUntil, todayISO } from '../utils/DateUtils';
+import { contarCobros, contarVencidos, estadoCobro } from '../utils/Calculos';
 import { PeriodoBadge } from './Uicomponents';
 
 const MAX_PERIODOS = 52;
@@ -35,11 +36,15 @@ interface ConfirmarPagoModalProps {
 }
 
 function textoEstado(alquiler: Alquiler): string {
-  const vencidos = contarPeriodosVencidos(alquiler.proximoPago, alquiler.periodo);
-  const dias     = daysUntil(alquiler.proximoPago);
-  if (dias > 0)       return `Al día. Próximo cobro: ${formatFecha(alquiler.proximoPago)}`;
-  if (vencidos === 1) return dias === 0 ? 'Vence hoy' : `Debe 1 periodo desde el ${formatFecha(alquiler.proximoPago)}`;
-  return `Debe ${vencidos} periodos desde el ${formatFecha(alquiler.proximoPago)}`;
+  const { proximoPago, periodo } = alquiler;
+  const estado = estadoCobro(proximoPago, periodo);
+  if (estado === 'hoy')     return 'Vence hoy';
+  if (estado !== 'vencido') return `Al día. Próximo cobro: ${formatFecha(proximoPago)}`;
+
+  const vencidos = contarVencidos(alquiler);
+  const hoy      = todayISO();
+  return `Debe ${vencidos} ${vencidos === 1 ? 'periodo' : 'periodos'} desde el ${formatFecha(proximoPago)}` +
+    (contarCobros(alquiler, hoy, hoy) ? ' y otro vence hoy' : '');
 }
 
 export default function ConfirmarPagoModal({
@@ -138,7 +143,7 @@ export default function ConfirmarPagoModal({
           <PeriodoBadge periodo={a.periodo} />
           <span className="pago-monto">{formatMonto(a.monto)}</span>
         </label>
-        <div className={`pago-estado ${daysUntil(a.proximoPago) <= 0 ? 'vencido' : ''}`}>
+        <div className={`pago-estado ${estadoCobro(a.proximoPago, a.periodo) === 'vencido' ? 'vencido' : ''}`}>
           {textoEstado(a)}
         </div>
         {!!incluido && (

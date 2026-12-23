@@ -10,7 +10,8 @@
 import '../css/Components.css';
 import type { ReactNode } from 'react';
 import type { ToastItem, PeriodoCobro } from '../models/Types';
-import { daysUntil, diasDePeriodo } from '../utils/DateUtils';
+import { daysUntil } from '../utils/DateUtils';
+import { estadoCobro } from '../utils/Calculos';
 import { labelPeriodo } from '../utils/Formatters';
 
 // ─── TOAST AREA ───────────────────────────────────────────────
@@ -119,9 +120,7 @@ export function ConfirmDialog({
 // ─── STATUS BADGE ─────────────────────────────────────────────
 /**
  * Badge que muestra el estado del próximo pago con color según urgencia.
- * - Verde:  tiempo restante normal
- * - Amarillo: menos del 40% del periodo restante
- * - Rojo:   fecha ya pasó
+ * Las reglas de cada estado están en utils/Calculos.
  */
 interface StatusBadgeProps {
   proximoPago: string;   // ISO date 'YYYY-MM-DD'
@@ -129,22 +128,14 @@ interface StatusBadgeProps {
 }
 
 export function StatusBadge({ proximoPago, periodo }: StatusBadgeProps) {
-  const days  = daysUntil(proximoPago);
-  const total = diasDePeriodo(periodo);
+  const dias = Math.abs(daysUntil(proximoPago));
 
-  if (days <= 0) {
-    return (
-      <span className="badge badge-danger">
-        ⚠ Vencido hace {Math.abs(days)}d
-      </span>
-    );
+  switch (estadoCobro(proximoPago, periodo)) {
+    case 'vencido':    return <span className="badge badge-danger">⚠ Vencido hace {dias}d</span>;
+    case 'hoy':        return <span className="badge badge-warn">⏰ Vence hoy</span>;
+    case 'por-vencer': return <span className="badge badge-warn">⏳ En {dias}d</span>;
+    case 'al-dia':     return <span className="badge badge-green">✓ En {dias}d</span>;
   }
-
-  if (days / total <= 0.4) {
-    return <span className="badge badge-warn">⏳ En {days}d</span>;
-  }
-
-  return <span className="badge badge-green">✓ En {days}d</span>;
 }
 
 // ─── PERIODO BADGE ────────────────────────────────────────────

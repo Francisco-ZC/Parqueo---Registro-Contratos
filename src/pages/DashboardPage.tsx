@@ -4,10 +4,8 @@
  * Vista principal del sistema. Muestra la tabla de todos los clientes
  * con sus alquileres activos, ordenada por próxima fecha de pago.
  *
- * LÓGICA DE COLORES DE FILAS:
- * - Rojo:    la fecha de pago ya venció (días <= 0)
- * - Amarillo: queda menos del 40% del periodo (ej: <12 días en mensual)
- * - Blanco:  sin urgencia
+ * CÁLCULOS: estados y totales salen de utils/Calculos. Las tarjetas cuentan
+ * las mismas filas que muestra la tabla, así que siempre coinciden.
  *
  * ORDENAMIENTO:
  * - Por defecto: proximoPago ASC (los más urgentes arriba)
@@ -26,55 +24,54 @@ import '../css/Components.css';
 import '../css/DashboardPage.css';
 import { StatusBadge, PeriodoBadge } from '../components/Uicomponents';
 import { formatMonto, formatFecha, getInitials } from '../utils/Formatters';
-import { daysUntil, calcRowStatus } from '../utils/DateUtils';
-import type { Cliente, ClienteRow, PeriodoCobro } from '../models/Types';
+import { daysUntil } from '../utils/DateUtils';
+import { calcularFila, filtrarPorTiempo, resumirCobros, sumarPagos } from '../utils/Calculos';
+import type { Cliente, ClienteRow, EstadoCobro, Pago } from '../models/Types';
 
 interface DashboardPageProps {
   clientes: Cliente[];
+  pagos: Pago[] | null; // null si no se pudieron cargar
   onClienteClick: (cliente: Cliente) => void;
   onNuevoCliente: () => void;
   onConfirmarPago: (cliente: Cliente) => void;
   onVerReportes: () => void;
 }
 
-type SortCol = 'nombre' | 'proximoPagoMin' | 'montoTotal' | 'periodoDisplay';
+type SortCol = 'nombre' | 'proximoPago' | 'monto' | 'periodo';
 type SortDir = 'asc' | 'desc';
+
+function textoDias(dias: number): string {
+  if (dias === 0) return 'Hoy';
+  const n = Math.abs(dias);
+  return `${dias < 0 ? 'Hace' : 'En'} ${n} ${n === 1 ? 'día' : 'días'}`;
+}
 
 export default function DashboardPage({
   clientes,
+  pagos,
   onClienteClick,
   onNuevoCliente,
   onConfirmarPago,
   onVerReportes,
 }: DashboardPageProps) {
   const [search, setSearch]   = useState('');
-  const [sortCol, setSortCol] = useState<SortCol>('proximoPagoMin');
+  const [sortCol, setSortCol] = useState<SortCol>('proximoPago');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
 
-  // ── Stats ──
-  const montoTotal = clientes.reduce((acc, c) => {
-    return acc + c.alquileres
-      .filter((a) => a.estado === 'activo')
-      .reduce((s, a) => s + a.monto, 0);
-  }, 0);
+  // ── Cálculos ──
+  const filas   = clientes.map((c) => calcularFila(c));
+  const resumen = resumirCobros(clientes);
+  const contar  = (estado: EstadoCobro) => filas.filter((f) => f.estadoCobro === estado).length;
+  const vencidos = contar('vencido');
 
-  const vencidos = clientes.filter((c) =>
-    c.alquileres.some(
-      (a) => a.estado === 'activo' && daysUntil(a.proximoPago) <= 0
-    )
-  ).length;
+  const valorOrden: Record<SortCol, (f: ClienteRow) => string | number> = {
+    nombre:      (f) => f.nombre,
+    proximoPago: (f) => f.urgente?.proximoPago ?? '9999-12-31', // sin activos, al final
+    monto:       (f) => f.montos.reduce((s, m) => s + m.monto, 0),
+    periodo:     (f) => f.montos.map((m) => m.periodo).join(),
+  };
 
-  const proximos = clientes.filter((c) => {
-    const activos = c.alquileres.filter((a) => a.estado === 'activo');
-    return activos.some((a) => {
-      const dias  = daysUntil(a.proximoPago);
-      const total = a.periodo === 'semanal' ? 7 : a.periodo === 'quincenal' ? 14 : 30;
-      return dias > 0 && dias / total <= 0.4;
-    });
-  }).length;
-
-  // ── Enriquecer clientes con campos calculados ──
-  const rows: ClienteRow[] = clientes
+  const rows = filas
     .filter((c) => {
       const s = search.toLowerCase();
       return (
@@ -82,36 +79,9 @@ export default function DashboardPage({
         c.alquileres.some((a) => a.placa.toLowerCase().includes(s))
       );
     })
-    .map((c) => {
-      const activos = c.alquileres.filter((a) => a.estado === 'activo');
-      const montoTotal = activos.reduce((s, a) => s + a.monto, 0);
-
-      // La fecha más próxima entre todos los alquileres activos
-      const proximoPagoMin = activos.length
-        ? activos.reduce(
-            (min, a) => (a.proximoPago < min ? a.proximoPago : min),
-            activos[0].proximoPago
-          )
-        : '9999-12-31';
-
-      const periodoDisplay: PeriodoCobro = activos[0]?.periodo ?? 'mensual';
-      const diasRestantes = daysUntil(proximoPagoMin);
-      const rowStatus = activos.length
-        ? calcRowStatus(proximoPagoMin, periodoDisplay)
-        : 'ok';
-
-      return {
-        ...c,
-        montoTotal,
-        proximoPagoMin,
-        diasRestantes,
-        periodoDisplay,
-        rowStatus,
-      };
-    })
     .sort((a, b) => {
-      const va = a[sortCol];
-      const vb = b[sortCol];
+      const va = valorOrden[sortCol](a);
+      const vb = valorOrden[sortCol](b);
       const dir = sortDir === 'asc' ? 1 : -1;
 
       if (typeof va === 'number' && typeof vb === 'number') {
@@ -139,31 +109,51 @@ export default function DashboardPage({
       {/* ── Stat cards ── */}
       <div className="stat-grid">
         <div className="stat-card">
-          <span className="stat-icon">👥</span>
-          <div className="stat-label">Total clientes</div>
-          <div className="stat-value">{clientes.length}</div>
-          <div className="stat-delta">registrados en el sistema</div>
+          <span className="stat-icon">💰</span>
+          <div className="stat-label">Cobrado este mes</div>
+          <div className="stat-value money">
+            {pagos ? formatMonto(sumarPagos(filtrarPorTiempo(pagos, 'mes'))) : '—'}
+          </div>
+          <div className="stat-delta">
+            {pagos ? 'pagos registrados desde el día 1' : 'no se pudieron cargar los pagos'}
+          </div>
         </div>
 
         <div className="stat-card">
-          <span className="stat-icon">💰</span>
-          <div className="stat-label">Cobro del periodo</div>
-          <div className="stat-value money">{formatMonto(montoTotal)}</div>
-          <div className="stat-delta">suma de alquileres activos</div>
-        </div>
-
-        <div className="stat-card warn">
-          <span className="stat-icon">⏰</span>
-          <div className="stat-label">Por vencer</div>
-          <div className="stat-value warn">{proximos}</div>
-          <div className="stat-delta">dentro del próximo 40%</div>
+          <span className="stat-icon">📅</span>
+          <div className="stat-label">Por cobrar este mes</div>
+          <div className="stat-value money">{formatMonto(resumen.porCobrarMes)}</div>
+          <div className="stat-delta">desde hoy hasta fin de mes</div>
         </div>
 
         <div className="stat-card danger">
           <span className="stat-icon">🚨</span>
-          <div className="stat-label">Vencidos</div>
-          <div className="stat-value danger">{vencidos}</div>
-          <div className="stat-delta">pago no registrado</div>
+          <div className="stat-label">Vencido</div>
+          <div className="stat-value money danger">{formatMonto(resumen.vencido)}</div>
+          <div className="stat-delta">
+            {vencidos} {vencidos === 1 ? 'cliente con pagos atrasados' : 'clientes con pagos atrasados'}
+          </div>
+        </div>
+
+        <div className="stat-card warn">
+          <span className="stat-icon">⏰</span>
+          <div className="stat-label">Vence hoy</div>
+          <div className="stat-value warn">{contar('hoy')}</div>
+          <div className="stat-delta">clientes</div>
+        </div>
+
+        <div className="stat-card warn">
+          <span className="stat-icon">⏳</span>
+          <div className="stat-label">Por vencer</div>
+          <div className="stat-value warn">{contar('por-vencer')}</div>
+          <div className="stat-delta">clientes con el cobro cerca</div>
+        </div>
+
+        <div className="stat-card">
+          <span className="stat-icon">👥</span>
+          <div className="stat-label">Total clientes</div>
+          <div className="stat-value">{clientes.length}</div>
+          <div className="stat-delta">registrados en el sistema</div>
         </div>
       </div>
 
@@ -208,14 +198,14 @@ export default function DashboardPage({
                   Cliente <SortArrow col="nombre" />
                 </th>
                 <th className="no-sort">Alquileres</th>
-                <th onClick={() => handleSort('periodoDisplay')} className={sortCol === 'periodoDisplay' ? 'sorted' : ''}>
-                  Periodo <SortArrow col="periodoDisplay" />
+                <th onClick={() => handleSort('periodo')} className={sortCol === 'periodo' ? 'sorted' : ''}>
+                  Periodo <SortArrow col="periodo" />
                 </th>
-                <th onClick={() => handleSort('proximoPagoMin')} className={sortCol === 'proximoPagoMin' ? 'sorted' : ''}>
-                  Próximo pago <SortArrow col="proximoPagoMin" />
+                <th onClick={() => handleSort('proximoPago')} className={sortCol === 'proximoPago' ? 'sorted' : ''}>
+                  Próximo pago <SortArrow col="proximoPago" />
                 </th>
-                <th onClick={() => handleSort('montoTotal')} className={sortCol === 'montoTotal' ? 'sorted' : ''}>
-                  Monto <SortArrow col="montoTotal" />
+                <th onClick={() => handleSort('monto')} className={sortCol === 'monto' ? 'sorted' : ''}>
+                  Monto <SortArrow col="monto" />
                 </th>
                 <th className="no-sort" style={{ textAlign: 'center' }}>Estado</th>
                 <th className="no-sort" />
@@ -223,13 +213,15 @@ export default function DashboardPage({
             </thead>
             <tbody>
               {rows.map((c) => {
-                const tieneActivos = c.alquileres.filter(a => a.estado === 'activo').length > 0;
+                const { urgente } = c;
+                const dias = urgente ? daysUntil(urgente.proximoPago) : 0;
+                const variosActivos = c.alquileres.filter((a) => a.estado === 'activo').length > 1;
                 return (
                   <tr
                     key={c.id}
                     className={
-                      c.rowStatus === 'danger' ? 'row-danger' :
-                      c.rowStatus === 'warn'   ? 'row-warn'   : ''
+                      c.estadoCobro === 'vencido' ? 'row-danger' :
+                      c.estadoCobro === 'hoy' || c.estadoCobro === 'por-vencer' ? 'row-warn' : ''
                     }
                     onClick={() => onClienteClick(c)}
                   >
@@ -276,24 +268,22 @@ export default function DashboardPage({
 
                     {/* Periodo */}
                     <td>
-                      {tieneActivos
-                        ? <PeriodoBadge periodo={c.periodoDisplay} />
+                      {urgente
+                        ? c.montos.map((m) => <div key={m.periodo}><PeriodoBadge periodo={m.periodo} /></div>)
                         : <span style={{ color: 'var(--text-4)' }}>—</span>
                       }
                     </td>
 
                     {/* Fecha */}
                     <td>
-                      {tieneActivos ? (
+                      {urgente ? (
                         <>
                           <div style={{ fontWeight: 600, fontSize: 13 }}>
-                            {formatFecha(c.proximoPagoMin)}
+                            {formatFecha(urgente.proximoPago)}
                           </div>
                           <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                            {c.diasRestantes <= 0
-                              ? `Hace ${Math.abs(c.diasRestantes)} días`
-                              : `En ${c.diasRestantes} días`
-                            }
+                            {textoDias(dias)}
+                            {variosActivos && ` · ${urgente.placa}`}
                           </div>
                         </>
                       ) : (
@@ -303,18 +293,20 @@ export default function DashboardPage({
 
                     {/* Monto */}
                     <td>
-                      {tieneActivos
-                        ? <span className="amount-highlight">{formatMonto(c.montoTotal)}</span>
+                      {urgente
+                        ? c.montos.map((m) => (
+                            <div key={m.periodo} className="amount-highlight">{formatMonto(m.monto)}</div>
+                          ))
                         : <span style={{ color: 'var(--text-4)' }}>—</span>
                       }
                     </td>
 
                     {/* Estado */}
                     <td style={{ textAlign: 'center' }}>
-                      {tieneActivos ? (
+                      {urgente ? (
                         <StatusBadge
-                          proximoPago={c.proximoPagoMin}
-                          periodo={c.periodoDisplay}
+                          proximoPago={urgente.proximoPago}
+                          periodo={urgente.periodo}
                         />
                       ) : (
                         <span className="badge badge-gray">Sin contrato</span>
@@ -323,7 +315,7 @@ export default function DashboardPage({
 
                     {/* Acción — stopPropagation para no activar onClienteClick */}
                     <td onClick={(e) => e.stopPropagation()}>
-                      {tieneActivos && (
+                      {urgente && (
                         <button
                           className="confirm-pay-btn"
                           onClick={() => onConfirmarPago(c)}
@@ -348,7 +340,7 @@ export default function DashboardPage({
         </div>
         <div className="legend-item">
           <span className="legend-swatch warn" />
-          Próximo a vencer (menos del 40% del periodo)
+          Vence hoy o pronto: 2 días o menos en semanal, 6 en quincenal, 12 en mensual
         </div>
       </div>
     </>

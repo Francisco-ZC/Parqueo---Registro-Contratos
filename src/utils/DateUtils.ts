@@ -126,17 +126,6 @@ export function calcularVencimientos(
   return fechas;
 }
 
-/** Cuántos periodos vencieron y siguen sin pagarse, contando hoy. */
-export function contarPeriodosVencidos(proximoPago: string, periodo: PeriodoCobro): number {
-  let n = 0;
-  let actual = proximoPago;
-  while (daysUntil(actual) <= 0) {
-    n++;
-    actual = calcularProximaFechaUI(actual, periodo);
-  }
-  return n;
-}
-
 /**
  * Para Firestore: recibe Timestamp (el que está guardado en /alquiler),
  * devuelve el nuevo Timestamp para guardar como proximoPago.
@@ -166,15 +155,13 @@ export function isoATimestamp(fechaISO: string): Timestamp {
 // ─────────────────────────────────────────────────────────────
 
 /** Cuántos días faltan (negativo = venció hace N días) */
-export function daysUntil(dateStr: string): number {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const d = new Date(dateStr + 'T00:00:00');
-  d.setHours(0, 0, 0, 0);
+export function daysUntil(dateStr: string, hoy = todayISO()): number {
+  const now = new Date(hoy + 'T00:00:00');
+  const d   = new Date(dateStr + 'T00:00:00');
   return Math.round((d.getTime() - now.getTime()) / 86_400_000);
 }
 
-/** Días totales del periodo — para calcular el % de urgencia en el dashboard */
+/** Días totales del periodo — para calcular qué tan cerca está el cobro */
 export function diasDePeriodo(periodo: PeriodoCobro): number {
   const map: Record<PeriodoCobro, number> = {
     semanal:   7,
@@ -182,18 +169,6 @@ export function diasDePeriodo(periodo: PeriodoCobro): number {
     mensual:   30,
   };
   return map[periodo];
-}
-
-/** Estado visual de la fila (ok / warn / danger) */
-export function calcRowStatus(
-  proximoPago: string,
-  periodo: PeriodoCobro
-): 'ok' | 'warn' | 'danger' {
-  const dias  = daysUntil(proximoPago);
-  const total = diasDePeriodo(periodo);
-  if (dias <= 0)              return 'danger';
-  if (dias / total <= 0.4)   return 'warn';
-  return 'ok';
 }
 
 /** Hoy como string ISO 'YYYY-MM-DD' en hora local */

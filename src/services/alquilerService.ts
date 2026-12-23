@@ -9,10 +9,10 @@
 import {
   collection, doc, runTransaction, getDoc, getDocs,
   updateDoc, deleteDoc, query, where, orderBy,
-  type DocumentSnapshot, type QueryDocumentSnapshot, type Transaction,
+  type DocumentSnapshot, type QueryDocumentSnapshot, type Timestamp, type Transaction,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import type { Alquiler, AlquilerInput, EstadoAlquiler } from '../models/Alquiler';
+import type { Alquiler, AlquilerInput } from '../models/Alquiler';
 import { ErrorNegocio } from './errores';
 
 const COLECCION = 'alquiler';
@@ -117,11 +117,24 @@ export async function actualizarAlquiler(
 }
 
 // ─── SUSPENDER / REACTIVAR ────────────────────────────────────
-export async function cambiarEstadoAlquiler(
-  placa: string,
-  estado: EstadoAlquiler
-): Promise<void> {
-  await updateDoc(doc(db, COLECCION, placa), { estado });
+export async function suspenderAlquiler(placa: string): Promise<void> {
+  await updateDoc(doc(db, COLECCION, placa), { estado: 'suspendido' });
+}
+
+/**
+ * Exige la nueva fecha de cobro: con la anterior, el alquiler aparecería vencido
+ * por todo el tiempo que estuvo suspendido.
+ */
+export async function reactivarAlquiler(placa: string, proximoPago: Timestamp): Promise<void> {
+  const ref = doc(db, COLECCION, placa);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new ErrorNegocio(`El alquiler ${placa} ya no existe.`);
+    if (snap.data().estado !== 'suspendido') {
+      throw new ErrorNegocio(`El alquiler ${placa} ya estaba activo. Revisá los datos.`);
+    }
+    tx.update(ref, { estado: 'activo', proximoPago });
+  });
 }
 
 // ─── DELETE ───────────────────────────────────────────────────

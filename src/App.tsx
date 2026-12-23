@@ -36,9 +36,14 @@ import "./App.css";
 
 type ActiveView = "dashboard" | "detalle" | "reportes";
 
-function AppRouter() {
-  const { firebaseUser, loading: authLoading } = useAuth();
+interface UsuarioSesion {
+  email: string;
+  nombre: string;
+  usuario: string;
+}
 
+/** Se monta solo con sesión iniciada: por eso los datos nunca se piden antes. */
+function AppConSesion({ usuario }: { usuario: UsuarioSesion }) {
   const {
     clientes,
     loading:  clientesLoading,
@@ -49,6 +54,7 @@ function AppRouter() {
   const {
     pagos,
     loading:  pagosLoading,
+    error:    pagosError,
     recargar: recargarPagos,
   } = usePagos();
 
@@ -63,25 +69,6 @@ function AppRouter() {
     setToasts((t) => [...t, { id, msg, type }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3500);
   }
-
-  if (authLoading) {
-    return (
-      <div style={{
-        display: "flex", alignItems: "center", justifyContent: "center",
-        height: "100vh", fontFamily: "var(--font-head)", color: "var(--text-3)",
-      }}>
-        Cargando…
-      </div>
-    );
-  }
-
-  if (!firebaseUser) return <LoginPage />;
-
-  const usuario = {
-    email:   firebaseUser.email  ?? "",
-    nombre:  firebaseUser.displayName ?? "Administrador",
-    usuario: "admin",
-  };
 
   // ─── HANDLERS ─────────────────────────────────────────────────
 
@@ -208,16 +195,20 @@ function AppRouter() {
             </div>
           )}
 
-          {clientesError && !datosLoading && (
+          {(clientesError || pagosError) && !datosLoading && (
             <div style={{
-              margin: "24px 0", padding: "16px 20px",
+              margin: "0 0 24px", padding: "16px 20px",
               background: "var(--danger-bg)", border: "1px solid var(--danger-bd)",
               borderRadius: "var(--radius-md)", color: "var(--danger)",
               fontFamily: "var(--font-head)", fontSize: 13,
               display: "flex", alignItems: "center", gap: 10,
             }}>
-              ⚠ {clientesError}
-              <button className="btn btn-danger-soft btn-sm" style={{ marginLeft: "auto" }} onClick={recargarClientes}>
+              ⚠ {clientesError ?? pagosError}
+              <button
+                className="btn btn-danger-soft btn-sm"
+                style={{ marginLeft: "auto" }}
+                onClick={() => { void recargarClientes(); void recargarPagos(); }}
+              >
                 Reintentar
               </button>
             </div>
@@ -228,6 +219,7 @@ function AppRouter() {
               {activeView === "dashboard" && (
                 <DashboardPage
                   clientes={clientes}
+                  pagos={pagosError ? null : pagos}
                   onClienteClick={(c) => { setSelectedCliente(c); setActiveView("detalle"); }}
                   onNuevoCliente={() => setShowNuevoCliente(true)}
                   onConfirmarPago={(c) => setClienteParaPago(c)}
@@ -238,13 +230,14 @@ function AppRouter() {
               {activeView === "detalle" && selectedCliente && (
                 <ClienteDetailPage
                   cliente={clientes.find((c) => c.id === selectedCliente.id) ?? selectedCliente}
+                  pagos={pagosError ? null : pagos}
                   onBack={() => setActiveView("dashboard")}
                   onDatosActualizados={recargarClientes}   // ← reemplaza onSuspender
                   addToast={addToast}
                 />
               )}
 
-              {activeView === "reportes" && (
+              {activeView === "reportes" && !pagosError && (
                 <ReportesPage
                   pagos={pagos}
                   onBack={() => setActiveView("dashboard")}
@@ -273,6 +266,34 @@ function AppRouter() {
 
       <ToastArea toasts={toasts} />
     </div>
+  );
+}
+
+function AppRouter() {
+  const { firebaseUser, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "center",
+        height: "100vh", fontFamily: "var(--font-head)", color: "var(--text-3)",
+      }}>
+        Cargando…
+      </div>
+    );
+  }
+
+  if (!firebaseUser) return <LoginPage />;
+
+  return (
+    <AppConSesion
+      key={firebaseUser.uid}
+      usuario={{
+        email:   firebaseUser.email  ?? "",
+        nombre:  firebaseUser.displayName ?? "Administrador",
+        usuario: "admin",
+      }}
+    />
   );
 }
 

@@ -22,6 +22,7 @@ import { useState } from 'react';
 import '../css/Components.css';
 import { formatMonto, formatFecha } from '../utils/Formatters';
 import { daysUntil } from '../utils/DateUtils';
+import { filtrarPorTiempo, sumarPagos, type FiltroTiempo } from '../utils/Calculos';
 import type { Pago } from '../models/Types';
 
 interface ReportesPageProps {
@@ -29,9 +30,7 @@ interface ReportesPageProps {
   onBack: () => void;
 }
 
-type TimeFiltro = 'todos' | 'hoy' | 'semana' | 'mes';
-
-const FILTRO_LABELS: Record<TimeFiltro, string> = {
+const FILTRO_LABELS: Record<FiltroTiempo, string> = {
   todos:  'Todos',
   hoy:    'Hoy',
   semana: 'Esta semana',
@@ -40,10 +39,10 @@ const FILTRO_LABELS: Record<TimeFiltro, string> = {
 
 export default function ReportesPage({ pagos, onBack }: ReportesPageProps) {
   const [search, setSearch]   = useState('');
-  const [filtro, setFiltro]   = useState<TimeFiltro>('todos');
+  const [filtro, setFiltro]   = useState<FiltroTiempo>('todos');
 
   // Aplicar filtros
-  const filtered = pagos
+  const filtered = filtrarPorTiempo(pagos, filtro)
     .filter((p) => {
       const s = search.toLowerCase();
       return (
@@ -52,17 +51,10 @@ export default function ReportesPage({ pagos, onBack }: ReportesPageProps) {
         p.registradoPor.toLowerCase().includes(s)
       );
     })
-    .filter((p) => {
-      const dias = daysUntil(p.fechaPago); // negativo = en el pasado
-      if (filtro === 'hoy')    return dias === 0;
-      if (filtro === 'semana') return dias >= -7;
-      if (filtro === 'mes')    return dias >= -30;
-      return true;
-    })
     // Más reciente primero
     .sort((a, b) => b.fechaPago.localeCompare(a.fechaPago));
 
-  const totalFiltrado = filtered.reduce((s, p) => s + p.monto, 0);
+  const totalFiltrado = sumarPagos(filtered);
 
   return (
     <>
@@ -110,7 +102,7 @@ export default function ReportesPage({ pagos, onBack }: ReportesPageProps) {
           }}
         >
           <div className="filter-bar" style={{ margin: 0 }}>
-            {(Object.keys(FILTRO_LABELS) as TimeFiltro[]).map((f) => (
+            {(Object.keys(FILTRO_LABELS) as FiltroTiempo[]).map((f) => (
               <button
                 key={f}
                 className={`filter-chip ${filtro === f ? 'active' : ''}`}

@@ -19,7 +19,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { obtenerTodosLosClientes } from "../services/clienteService";
 import { obtenerAlquileresPorCliente } from "../services/alquilerService";
-import { fechaISO, todayISO } from "../utils/DateUtils";
+import { fechaISO } from "../utils/DateUtils";
 import type { Cliente } from "../models/Types";
 
 interface UseClientesResult {
@@ -59,23 +59,17 @@ export function useClientes(): UseClientesResult {
             monto:           a.monto,
             // Fechas en hora local, nunca en UTC
             proximoPago:     fechaISO(a.proximoPago.toDate()),
-            ultimaFechaPago: fechaISO(a.ultimaFechaPago.toDate()),
             estado:          a.estado,
           }));
 
           // Construir el Cliente UI combinado.
-          // createdAt puede ser null justo después de crearCliente() porque
-          // serverTimestamp() no resuelve de inmediato en el cliente.
-          // El operador ?. y el fallback a todayISO() protegen contra ese caso.
           return {
             id:        c.id,
             nombre:    c.nombre,
             cedula:    c.cedula   ?? null,
             telefono:  c.telefono ?? null,
             correo:    c.correo   ?? null,
-            createdAt: c.createdAt
-              ? fechaISO(c.createdAt.toDate())
-              : todayISO(), // fallback si es null
+            createdAt: c.creadoEn ? fechaISO(c.creadoEn.toDate()) : null,
             alquileres: alquileresUI,
           } satisfies Cliente;
         })
