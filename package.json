@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "respaldo": "vite --host localhost --open /herramientas/respaldo.html"
   },
   "dependencies": {
     "firebase": "^12.13.0",

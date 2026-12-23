@@ -28,3 +28,6 @@ dist-ssr
 .firebaserc
 .firebase/
 firebase.json
+
+# Respaldos: contienen datos personales
+respaldo-parqueo_*.json

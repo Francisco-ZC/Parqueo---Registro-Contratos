@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Respaldo de datos</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 560px; margin: 48px auto; padding: 0 20px; color: #0a1628; line-height: 1.5; }
+      button { padding: 12px 20px; border: 0; border-radius: 8px; background: #0671b7; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+      button:disabled { opacity: 0.5; cursor: not-allowed; }
+      #estado { margin-top: 20px; white-space: pre-line; }
+      #estado.error { color: #b91c1c; }
+    </style>
+  </head>
+  <body>
+    <h1>Respaldo de datos</h1>
+    <p>Descarga los clientes, alquileres y pagos en un archivo. Solo lee: no cambia nada.</p>
+    <p>No registren pagos ni cambios mientras se genera.</p>
+    <button id="accion" disabled>Cargando…</button>
+    <div id="estado" role="status"></div>
+    <script type="module" src="./respaldo.ts"></script>
+  </body>
+</html>
